@@ -3134,7 +3134,7 @@ class World implements ChunkManager{
 		return $this->chunks[$chunkHash];
 	}
 
-
+	
     private function orienReconnectGlassPanes(int $cx, int $cz) : void{
         $changed = 0;
 
