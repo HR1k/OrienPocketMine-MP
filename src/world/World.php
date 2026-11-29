@@ -3135,7 +3135,6 @@ class World implements ChunkManager{
 	}
 
 
-
     private function orienReconnectGlassPanes(int $cx, int $cz) : void{
         $changed = 0;
 
