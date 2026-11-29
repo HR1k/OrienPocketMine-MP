@@ -51,14 +51,55 @@ class Stair extends Transparent implements HorizontalFacing{
 	//Since 1.26.50 the corner is a real serialized blockstate the client renders from, so shape must be part of the
 	//state id and persisted, rather than derived on read. It is (re)calculated on placement and neighbour changes.
 	private function recalculateShape() : StairShape{
-		$clockwise = Facing::rotateY($this->facing, true);
-		if(($backFacing = $this->getPossibleCornerFacing(false)) !== null){
-			return $backFacing === $clockwise ? StairShape::OUTER_RIGHT : StairShape::OUTER_LEFT;
-		}elseif(($frontFacing = $this->getPossibleCornerFacing(true)) !== null){
-			return $frontFacing === $clockwise ? StairShape::INNER_RIGHT : StairShape::INNER_LEFT;
-		}
-		return StairShape::STRAIGHT;
-	}
+        $neighbours = [];
+
+        foreach(Facing::HORIZONTAL as $face){
+            $neighbours[$face] = $this->getSide($face);
+        }
+
+        return $this->calculateShapeFromNeighbours($neighbours);
+    }
+
+    public function calculateShapeFromNeighbours(array $neighbours) : StairShape{
+        $facing = $this->facing;
+        $clockwise = Facing::rotateY($facing, true);
+
+        $sameOrientation = function(int $face) use ($neighbours, $facing) : bool{
+            $side = $neighbours[$face] ?? null;
+
+            return $side instanceof Stair &&
+                $side->upsideDown === $this->upsideDown &&
+                $side->facing === $facing;
+        };
+
+        $front = $neighbours[$facing] ?? null;
+
+        if(
+            $front instanceof Stair &&
+            $front->upsideDown === $this->upsideDown &&
+            Facing::axis($front->facing) !== Facing::axis($facing) &&
+            !$sameOrientation(Facing::opposite($front->facing))
+        ){
+            return $front->facing === $clockwise
+                ? StairShape::OUTER_RIGHT
+                : StairShape::OUTER_LEFT;
+        }
+
+        $back = $neighbours[Facing::opposite($facing)] ?? null;
+
+        if(
+            $back instanceof Stair &&
+            $back->upsideDown === $this->upsideDown &&
+            Facing::axis($back->facing) !== Facing::axis($facing) &&
+            !$sameOrientation($back->facing)
+        ){
+            return $back->facing === $clockwise
+                ? StairShape::INNER_RIGHT
+                : StairShape::INNER_LEFT;
+        }
+
+        return StairShape::STRAIGHT;
+    }
 
 	public function onNearbyBlockChange() : void{
 		$shape = $this->recalculateShape();
@@ -122,21 +163,21 @@ class Stair extends Transparent implements HorizontalFacing{
 		return SupportType::NONE;
 	}
 
-	private function getPossibleCornerFacing(bool $oppositeFacing) : ?int{
-		$side = $this->getSide($oppositeFacing ? Facing::opposite($this->facing) : $this->facing);
-		return (
-			$side instanceof Stair &&
-			$side->upsideDown === $this->upsideDown &&
-			Facing::axis($side->facing) !== Facing::axis($this->facing) //perpendicular
-		) ? $side->facing : null;
-	}
-
+	
 	public function place(BlockTransaction $tx, Item $item, Block $blockReplace, Block $blockClicked, int $face, Vector3 $clickVector, ?Player $player = null) : bool{
 		if($player !== null){
 			$this->facing = $player->getHorizontalFacing();
 		}
 		$this->upsideDown = (($clickVector->y > 0.5 && $face !== Facing::UP) || $face === Facing::DOWN);
 
-		return parent::place($tx, $item, $blockReplace, $blockClicked, $face, $clickVector, $player);
+		$neighbours = [];
+
+        foreach(Facing::HORIZONTAL as $side){
+            $neighbours[$side] = $blockReplace->getSide($side);
+        }
+
+        $this->shape = $this->calculateShapeFromNeighbours($neighbours);
+
+        return parent::place($tx, $item, $blockReplace, $blockClicked, $face, $clickVector, $player);
 	}
 }
