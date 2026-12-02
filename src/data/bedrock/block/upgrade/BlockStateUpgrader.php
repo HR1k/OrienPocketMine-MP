@@ -36,6 +36,8 @@ use function is_string;
 use function ksort;
 use function max;
 use function sprintf;
+use function str_ends_with;
+use function str_starts_with;
 use const SORT_NUMERIC;
 
 final class BlockStateUpgrader{
@@ -97,7 +99,45 @@ final class BlockStateUpgrader{
 			}
 		}
 
-		return new BlockStateData($name, $states, $this->outputVersion);
+		// OrienMC: compatibility with legacy vanilla blockstates.
+		if($version < ((1 << 24) | (26 << 16) | (50 << 8))){
+			if(str_starts_with($name, "minecraft:")){
+				if(
+					str_ends_with($name, "_fence") ||
+					str_ends_with($name, "_glass_pane") ||
+					$name === "minecraft:glass_pane"
+				){
+					foreach([
+						"minecraft:connection_east",
+						"minecraft:connection_west",
+						"minecraft:connection_north",
+						"minecraft:connection_south"
+					] as $property){
+						$states[$property] ??= new ByteTag(0);
+					}
+				}
+
+				if(str_ends_with($name, "_stairs")){
+					$states["minecraft:corner"] ??= new StringTag(
+						\pocketmine\data\bedrock\block\BlockStateStringValues::MC_CORNER_NONE
+					);
+				}
+			}
+		}
+
+		if(
+	str_starts_with($name, "minecraft:") &&
+	str_ends_with($name, "_wall")
+){
+	foreach(["north", "south", "east", "west"] as $side){
+		$states["wall_connection_type_" . $side] ??=
+			new StringTag("none");
+	}
+
+	$states["wall_post_bit"] ??= new ByteTag(1);
+}
+
+return new BlockStateData($name, $states, $this->outputVersion);
 	}
 
 	/**
