@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "fd354024808f40c434a6ee6edc6292a9",
+    "content-hash": "4a99c829b98093982c0b63c5b9bc4e16",
     "packages": [
         {
             "name": "adhocore/json-comment",
@@ -273,13 +273,13 @@
             "version": "dev-master",
             "source": {
                 "type": "git",
-                "url": "https://github.com/NetherGamesMC/BedrockData.git",
-                "reference": "da8d447279996e0c2f90b2980f7779028503d609"
+                "url": "https://github.com/HR1k/bedrockdata.git",
+                "reference": "1bef357f40414f9884db9c210836e42eeec8b203"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/NetherGamesMC/BedrockData/zipball/da8d447279996e0c2f90b2980f7779028503d609",
-                "reference": "da8d447279996e0c2f90b2980f7779028503d609",
+                "url": "https://api.github.com/repos/HR1k/bedrockdata/zipball/1bef357f40414f9884db9c210836e42eeec8b203",
+                "reference": "1bef357f40414f9884db9c210836e42eeec8b203",
                 "shasum": ""
             },
             "default-branch": true,
@@ -289,9 +289,9 @@
             ],
             "description": "Blobs of data generated from Minecraft: Bedrock Edition, used by PocketMine-MP",
             "support": {
-                "source": "https://github.com/NetherGamesMC/BedrockData/tree/master"
+                "source": "https://github.com/HR1k/bedrockdata/tree/master"
             },
-            "time": "2026-10-28T03:27:44+00:00"
+            "time": "2026-12-02T15:17:49+00:00"
         },
         {
             "name": "nethergamesmc/bedrock-protocol",
@@ -299,12 +299,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/HR1k/BedrockProtocol.git",
-                "reference": "1beab6b995361606a1069ddd84be63db053a69fa"
+                "reference": "61118100866295b6e60ad036c469107b04711bf4"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/HR1k/BedrockProtocol/zipball/1beab6b995361606a1069ddd84be63db053a69fa",
-                "reference": "1beab6b995361606a1069ddd84be63db053a69fa",
+                "url": "https://api.github.com/repos/HR1k/BedrockProtocol/zipball/61118100866295b6e60ad036c469107b04711bf4",
+                "reference": "61118100866295b6e60ad036c469107b04711bf4",
                 "shasum": ""
             },
             "require": {
@@ -346,7 +346,7 @@
             "support": {
                 "source": "https://github.com/HR1k/BedrockProtocol/tree/preview/bedrock-26.70"
             },
-            "time": "2026-11-24T16:50:54Z"
+            "time": "2026-12-02T15:43:43+00:00"
         },
         {
             "name": "netresearch/jsonmapper",
