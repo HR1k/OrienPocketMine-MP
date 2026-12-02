@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - stable
+      - security/bedrock-hardening-20261202
     paths:
       - "src/**"
       - "generated/**"
