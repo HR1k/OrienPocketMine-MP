@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "7fe3be304a1179498c41aa889cbfd9aa",
+    "content-hash": "289a1b36d7c80ada01110801002f3d25",
     "packages": [
         {
             "name": "adhocore/json-comment",
@@ -273,13 +273,13 @@
             "version": "dev-master",
             "source": {
                 "type": "git",
-                "url": "https://github.com/NetherGamesMC/BedrockData.git",
-                "reference": "da8d447279996e0c2f90b2980f7779028503d609"
+                "url": "https://github.com/HR1k/bedrockdata.git",
+                "reference": "1bef357f40414f9884db9c210836e42eeec8b203"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/NetherGamesMC/BedrockData/zipball/da8d447279996e0c2f90b2980f7779028503d609",
-                "reference": "da8d447279996e0c2f90b2980f7779028503d609",
+                "url": "https://api.github.com/repos/HR1k/bedrockdata/zipball/1bef357f40414f9884db9c210836e42eeec8b203",
+                "reference": "1bef357f40414f9884db9c210836e42eeec8b203",
                 "shasum": ""
             },
             "default-branch": true,
@@ -289,22 +289,22 @@
             ],
             "description": "Blobs of data generated from Minecraft: Bedrock Edition, used by PocketMine-MP",
             "support": {
-                "source": "https://github.com/NetherGamesMC/BedrockData/tree/master"
+                "source": "https://github.com/HR1k/bedrockdata/tree/master"
             },
-            "time": "2026-10-28T03:27:44+00:00"
+            "time": "2026-12-02T15:17:49+00:00"
         },
         {
             "name": "nethergamesmc/bedrock-protocol",
-            "version": "dev-master",
+            "version": "dev-security/bedrock-hardening-20261202",
             "source": {
                 "type": "git",
-                "url": "https://github.com/NetherGamesMC/BedrockProtocol.git",
-                "reference": "1790db82e9f859b65a5caeb7cf9ec6596a83cea7"
+                "url": "https://github.com/HR1k/BedrockProtocol.git",
+                "reference": "3675d9a358f678ee49d0daebf9c46fa187a2d58d"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/NetherGamesMC/BedrockProtocol/zipball/1790db82e9f859b65a5caeb7cf9ec6596a83cea7",
-                "reference": "1790db82e9f859b65a5caeb7cf9ec6596a83cea7",
+                "url": "https://api.github.com/repos/HR1k/BedrockProtocol/zipball/3675d9a358f678ee49d0daebf9c46fa187a2d58d",
+                "reference": "3675d9a358f678ee49d0daebf9c46fa187a2d58d",
                 "shasum": ""
             },
             "require": {
@@ -323,7 +323,6 @@
                 "phpstan/phpstan-strict-rules": "^2.0.0",
                 "phpunit/phpunit": "^9.5 || ^10.0 || ^11.0"
             },
-            "default-branch": true,
             "type": "library",
             "autoload": {
                 "psr-4": {
@@ -345,9 +344,9 @@
             ],
             "description": "An implementation of the Minecraft: Bedrock Edition protocol in PHP",
             "support": {
-                "source": "https://github.com/NetherGamesMC/BedrockProtocol/tree/master"
+                "source": "https://github.com/HR1k/BedrockProtocol/tree/security/bedrock-hardening-20261202"
             },
-            "time": "2026-10-29T05:41:58+00:00"
+            "time": "2026-12-02T15:31:50+00:00"
         },
         {
             "name": "netresearch/jsonmapper",
