@@ -51,55 +51,58 @@ class Stair extends Transparent implements HorizontalFacing{
 	//Since 1.26.50 the corner is a real serialized blockstate the client renders from, so shape must be part of the
 	//state id and persisted, rather than derived on read. It is (re)calculated on placement and neighbour changes.
 	private function recalculateShape() : StairShape{
-        $neighbours = [];
+		$neighbours = [];
 
-        foreach(Facing::HORIZONTAL as $face){
-            $neighbours[$face] = $this->getSide($face);
-        }
+		foreach(Facing::HORIZONTAL as $face){
+			$neighbours[$face] = $this->getSide($face);
+		}
 
-        return $this->calculateShapeFromNeighbours($neighbours);
-    }
+		return $this->calculateShapeFromNeighbours($neighbours);
+	}
 
-    public function calculateShapeFromNeighbours(array $neighbours) : StairShape{
-        $facing = $this->facing;
-        $clockwise = Facing::rotateY($facing, true);
+	/**
+	 * @param array<int, Block> $neighbours
+	 */
+	public function calculateShapeFromNeighbours(array $neighbours) : StairShape{
+		$facing = $this->facing;
+		$clockwise = Facing::rotateY($facing, true);
 
-        $sameOrientation = function(int $face) use ($neighbours, $facing) : bool{
-            $side = $neighbours[$face] ?? null;
+		$sameOrientation = function(int $face) use ($neighbours, $facing) : bool{
+			$side = $neighbours[$face] ?? null;
 
-            return $side instanceof Stair &&
-                $side->upsideDown === $this->upsideDown &&
-                $side->facing === $facing;
-        };
+			return $side instanceof Stair &&
+				$side->upsideDown === $this->upsideDown &&
+				$side->facing === $facing;
+		};
 
-        $front = $neighbours[$facing] ?? null;
+		$front = $neighbours[$facing] ?? null;
 
-        if(
-            $front instanceof Stair &&
-            $front->upsideDown === $this->upsideDown &&
-            Facing::axis($front->facing) !== Facing::axis($facing) &&
-            !$sameOrientation(Facing::opposite($front->facing))
-        ){
-            return $front->facing === $clockwise
-                ? StairShape::OUTER_RIGHT
-                : StairShape::OUTER_LEFT;
-        }
+		if(
+			$front instanceof Stair &&
+			$front->upsideDown === $this->upsideDown &&
+			Facing::axis($front->facing) !== Facing::axis($facing) &&
+			!$sameOrientation(Facing::opposite($front->facing))
+		){
+			return $front->facing === $clockwise
+				? StairShape::OUTER_RIGHT
+				: StairShape::OUTER_LEFT;
+		}
 
-        $back = $neighbours[Facing::opposite($facing)] ?? null;
+		$back = $neighbours[Facing::opposite($facing)] ?? null;
 
-        if(
-            $back instanceof Stair &&
-            $back->upsideDown === $this->upsideDown &&
-            Facing::axis($back->facing) !== Facing::axis($facing) &&
-            !$sameOrientation($back->facing)
-        ){
-            return $back->facing === $clockwise
-                ? StairShape::INNER_RIGHT
-                : StairShape::INNER_LEFT;
-        }
+		if(
+			$back instanceof Stair &&
+			$back->upsideDown === $this->upsideDown &&
+			Facing::axis($back->facing) !== Facing::axis($facing) &&
+			!$sameOrientation($back->facing)
+		){
+			return $back->facing === $clockwise
+				? StairShape::INNER_RIGHT
+				: StairShape::INNER_LEFT;
+		}
 
-        return StairShape::STRAIGHT;
-    }
+		return StairShape::STRAIGHT;
+	}
 
 	public function onNearbyBlockChange() : void{
 		$shape = $this->recalculateShape();
@@ -163,7 +166,6 @@ class Stair extends Transparent implements HorizontalFacing{
 		return SupportType::NONE;
 	}
 
-	
 	public function place(BlockTransaction $tx, Item $item, Block $blockReplace, Block $blockClicked, int $face, Vector3 $clickVector, ?Player $player = null) : bool{
 		if($player !== null){
 			$this->facing = $player->getHorizontalFacing();
@@ -172,12 +174,12 @@ class Stair extends Transparent implements HorizontalFacing{
 
 		$neighbours = [];
 
-        foreach(Facing::HORIZONTAL as $side){
-            $neighbours[$side] = $blockReplace->getSide($side);
-        }
+		foreach(Facing::HORIZONTAL as $side){
+			$neighbours[$side] = $blockReplace->getSide($side);
+		}
 
-        $this->shape = $this->calculateShapeFromNeighbours($neighbours);
+		$this->shape = $this->calculateShapeFromNeighbours($neighbours);
 
-        return parent::place($tx, $item, $blockReplace, $blockClicked, $face, $clickVector, $player);
+		return parent::place($tx, $item, $blockReplace, $blockClicked, $face, $clickVector, $player);
 	}
 }

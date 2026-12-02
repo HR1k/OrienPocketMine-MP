@@ -3113,8 +3113,8 @@ class World implements ChunkManager{
 
 		$this->initChunk($x, $z, $chunkData, $chunk);
 
-        // OrienMC: restore legacy glass pane connections.
-        $this->orienReconnectGlassPanes($x, $z);
+		// OrienMC: restore legacy glass pane connections.
+		$this->orienReconnectGlassPanes($x, $z);
 
 		if(ChunkLoadEvent::hasHandlers()){
 			(new ChunkLoadEvent($this, $x, $z, $this->chunks[$chunkHash], false))->call();
@@ -3134,185 +3134,183 @@ class World implements ChunkManager{
 		return $this->chunks[$chunkHash];
 	}
 
-	
-    private function orienReconnectGlassPanes(int $cx, int $cz) : void{
-        $changed = 0;
+	private function orienReconnectGlassPanes(int $cx, int $cz) : void{
+		$changed = 0;
 
-        foreach([[0,0], [1,0], [-1,0], [0,1], [0,-1]] as [$dx, $dz]){
-            $tx = $cx + $dx;
-            $tz = $cz + $dz;
+		foreach([[0,0], [1,0], [-1,0], [0,1], [0,-1]] as [$dx, $dz]){
+			$tx = $cx + $dx;
+			$tz = $cz + $dz;
 
-            $chunk = $this->getChunk($tx, $tz);
-            if($chunk === null){
-                continue;
-            }
+			$chunk = $this->getChunk($tx, $tz);
+			if($chunk === null){
+				continue;
+			}
 
-            foreach($chunk->getSubChunks() as $sy => $sub){
-                $layers = $sub->getBlockLayers();
+			foreach($chunk->getSubChunks() as $sy => $sub){
+				$layers = $sub->getBlockLayers();
 
-                if(count($layers) === 0){
-                    continue;
-                }
+				if(count($layers) === 0){
+					continue;
+				}
 
-                $panes = [];
+				$panes = [];
 
-                foreach($layers[0]->getPalette() as $id){
-                    $block = $this->blockStateRegistry->fromStateId($id);
+				foreach($layers[0]->getPalette() as $id){
+					$block = $this->blockStateRegistry->fromStateId($id);
 
-                    if($block instanceof \pocketmine\block\GlassPane ||
-        $block instanceof \pocketmine\block\Fence ||
-        $block instanceof \pocketmine\block\Stair ||
-     $block instanceof \pocketmine\block\Wall){
-                        $panes[$id] = true;
-                    }
-                }
+					if($block instanceof \pocketmine\block\GlassPane ||
+		$block instanceof \pocketmine\block\Fence ||
+		$block instanceof \pocketmine\block\Stair ||
+	 $block instanceof \pocketmine\block\Wall){
+						$panes[$id] = true;
+					}
+				}
 
-                if(count($panes) === 0){
-                    continue;
-                }
+				if(count($panes) === 0){
+					continue;
+				}
 
-                for($lx = 0; $lx < 16; ++$lx){
-                    for($lz = 0; $lz < 16; ++$lz){
+				for($lx = 0; $lx < 16; ++$lx){
+					for($lz = 0; $lz < 16; ++$lz){
 
-                        if(
-                            ($dx === 1 && $lx !== 0) ||
-                            ($dx === -1 && $lx !== 15) ||
-                            ($dz === 1 && $lz !== 0) ||
-                            ($dz === -1 && $lz !== 15)
-                        ){
-                            continue;
-                        }
+						if(
+							($dx === 1 && $lx !== 0) ||
+							($dx === -1 && $lx !== 15) ||
+							($dz === 1 && $lz !== 0) ||
+							($dz === -1 && $lz !== 15)
+						){
+							continue;
+						}
 
-                        for($ly = 0; $ly < 16; ++$ly){
-                            $id = $layers[0]->get($lx, $ly, $lz);
+						for($ly = 0; $ly < 16; ++$ly){
+							$id = $layers[0]->get($lx, $ly, $lz);
 
-                            if(!isset($panes[$id])){
-                                continue;
-                            }
+							if(!isset($panes[$id])){
+								continue;
+							}
 
-                            $x = ($tx << 4) + $lx;
-                            $y = ($sy << 4) + $ly;
-                            $z = ($tz << 4) + $lz;
+							$x = ($tx << 4) + $lx;
+							$y = ($sy << 4) + $ly;
+							$z = ($tz << 4) + $lz;
 
-                            $pane = $this->getBlockAt($x, $y, $z, false, false);
+							$pane = $this->getBlockAt($x, $y, $z, false, false);
 
-                            if(!($pane instanceof \pocketmine\block\GlassPane ||
-          $pane instanceof \pocketmine\block\Fence ||
-          $pane instanceof \pocketmine\block\Stair ||
-     $pane instanceof \pocketmine\block\Wall)){
-                                continue;
-                            }
+							if(!($pane instanceof \pocketmine\block\GlassPane ||
+		  $pane instanceof \pocketmine\block\Fence ||
+		  $pane instanceof \pocketmine\block\Stair ||
+	 $pane instanceof \pocketmine\block\Wall)){
+								continue;
+							}
 
-                            $pane = clone $pane;
-                            $before = $pane->getStateId();
+							$pane = clone $pane;
+							$before = $pane->getStateId();
 
-                            if($pane instanceof \pocketmine\block\Wall){
+							if($pane instanceof \pocketmine\block\Wall){
 
-    foreach(\pocketmine\math\Facing::HORIZONTAL as $face){
+	foreach(Facing::HORIZONTAL as $face){
 
-        [$ox, $oy, $oz] = \pocketmine\math\Facing::OFFSET[$face];
+		[$ox, $oy, $oz] = Facing::OFFSET[$face];
 
-        $nx = $x + $ox;
-        $nz = $z + $oz;
+		$nx = $x + $ox;
+		$nz = $z + $oz;
 
-        if($this->getChunk($nx >> 4, $nz >> 4) === null){
-            continue;
-        }
+		if($this->getChunk($nx >> 4, $nz >> 4) === null){
+			continue;
+		}
 
-        $side = $this->getBlockAt(
-            $nx, $y, $nz, false, false
-        );
+		$side = $this->getBlockAt(
+			$nx, $y, $nz, false, false
+		);
 
-        $connected =
-            is_a($side, $pane::class) ||
-            $side instanceof \pocketmine\block\FenceGate ||
-            $side instanceof \pocketmine\block\Thin ||
-            $side->getSupportType(
-                \pocketmine\math\Facing::opposite($face)
-            ) === \pocketmine\block\utils\SupportType::FULL;
+		$connected =
+			is_a($side, $pane::class) ||
+			$side instanceof \pocketmine\block\FenceGate ||
+			$side instanceof \pocketmine\block\Thin ||
+			$side->getSupportType(
+				Facing::opposite($face)
+			) === \pocketmine\block\utils\SupportType::FULL;
 
-        if($connected && $pane->getConnection($face) === null){
-            $pane->setConnection(
-                $face,
-                \pocketmine\block\utils\WallConnectionType::SHORT
-            );
-        }
-    }
+		if($connected && $pane->getConnection($face) === null){
+			$pane->setConnection(
+				$face,
+				\pocketmine\block\utils\WallConnectionType::SHORT
+			);
+		}
+	}
 
 }elseif($pane instanceof \pocketmine\block\Stair){
 
-    $neighbours = [];
+	$neighbours = [];
 
-    foreach(\pocketmine\math\Facing::HORIZONTAL as $face){
+	foreach(Facing::HORIZONTAL as $face){
 
-        [$ox, $oy, $oz] =
-            \pocketmine\math\Facing::OFFSET[$face];
+		[$ox, $oy, $oz] =
+			Facing::OFFSET[$face];
 
-        $nx = $x + $ox;
-        $nz = $z + $oz;
+		$nx = $x + $ox;
+		$nz = $z + $oz;
 
-        if($this->getChunk($nx >> 4, $nz >> 4) === null){
-            continue 2;
-        }
+		if($this->getChunk($nx >> 4, $nz >> 4) === null){
+			continue 2;
+		}
 
-        $neighbours[$face] =
-            $this->getBlockAt($nx, $y, $nz, false, false);
-    }
+		$neighbours[$face] =
+			$this->getBlockAt($nx, $y, $nz, false, false);
+	}
 
-    $pane->setShape(
-        $pane->calculateShapeFromNeighbours($neighbours)
-    );
-
+	$pane->setShape(
+		$pane->calculateShapeFromNeighbours($neighbours)
+	);
 
 }else{
 
-foreach(\pocketmine\math\Facing::HORIZONTAL as $face){
-                                [$ox, $oy, $oz] = \pocketmine\math\Facing::OFFSET[$face];
+foreach(Facing::HORIZONTAL as $face){
+								[$ox, $oy, $oz] = Facing::OFFSET[$face];
 
-                                $nx = $x + $ox;
-                                $nz = $z + $oz;
+								$nx = $x + $ox;
+								$nz = $z + $oz;
 
-                                if($this->getChunk($nx >> 4, $nz >> 4) === null){
-                                    continue;
-                                }
+								if($this->getChunk($nx >> 4, $nz >> 4) === null){
+									continue;
+								}
 
-                                $side = $this->getBlockAt($nx, $y, $nz, false, false);
+								$side = $this->getBlockAt($nx, $y, $nz, false, false);
 
-                                $connected =
-                                    $side instanceof \pocketmine\block\Thin ||
-                                    $side instanceof \pocketmine\block\Wall ||
-                                    $side->getSupportType(
-                                        \pocketmine\math\Facing::opposite($face)
-                                    ) === \pocketmine\block\utils\SupportType::FULL;
+								$connected =
+									$side instanceof \pocketmine\block\Thin ||
+									$side instanceof \pocketmine\block\Wall ||
+									$side->getSupportType(
+										Facing::opposite($face)
+									) === \pocketmine\block\utils\SupportType::FULL;
 
-                                if($pane instanceof \pocketmine\block\Fence){
-    $connected =
-        is_a($side, $pane::class) ||
-        $side instanceof \pocketmine\block\FenceGate ||
-        $side->getSupportType(
-            \pocketmine\math\Facing::opposite($face)
-        ) === \pocketmine\block\utils\SupportType::FULL;
+								if($pane instanceof \pocketmine\block\Fence){
+	$connected =
+		is_a($side, $pane::class) ||
+		$side instanceof \pocketmine\block\FenceGate ||
+		$side->getSupportType(
+			Facing::opposite($face)
+		) === \pocketmine\block\utils\SupportType::FULL;
 }
 
 $pane->setConnectedAt($face, $connected);
-                            }
+							}
 
-                            }
+							}
 
 if($pane->getStateId() !== $before){
-                                $this->setBlockAt($x, $y, $z, $pane, false);
-                                ++$changed;
-                            }
-                        }
-                    }
-                }
-            }
-        }
+								$this->setBlockAt($x, $y, $z, $pane, false);
+								++$changed;
+							}
+						}
+					}
+				}
+			}
+		}
 
-        if($changed > 0){
-            $this->logger->info("[OrienBlocks] Legacy geometry restored: " . $changed);
-        }
-    }
+		if($changed > 0){
+			$this->logger->info("[OrienBlocks] Legacy geometry restored: " . $changed);
+		}
+	}
 
 	private function initChunk(int $chunkX, int $chunkZ, ChunkData $chunkData, Chunk $chunk) : void{
 		$logger = new \PrefixedLogger($this->logger, "Loading chunk $chunkX $chunkZ");
