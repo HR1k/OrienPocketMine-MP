@@ -71,6 +71,10 @@ final class ChunkSerializer{
 		//if the protocol world bounds ever exceed the PM supported bounds again in the future, we might need to
 		//polyfill some stuff here
 		[$minSubChunkIndex, $maxSubChunkIndex] = self::getDimensionChunkBounds($dimensionId);
+		return self::computeSubChunkCount($chunk, $minSubChunkIndex, $maxSubChunkIndex);
+	}
+
+	private static function computeSubChunkCount(Chunk $chunk, int $minSubChunkIndex, int $maxSubChunkIndex) : int{
 		for($y = $maxSubChunkIndex, $count = $maxSubChunkIndex - $minSubChunkIndex + 1; $y >= $minSubChunkIndex; --$y, --$count){
 			if($chunk->getSubChunk($y)->isEmptyFast()){
 				continue;
@@ -89,13 +93,13 @@ final class ChunkSerializer{
 		$stream = new ByteBufferWriter();
 		$subChunks = [];
 
-		$subChunkCount = self::getSubChunkCount($chunk, $dimensionId);
-		$writtenCount = 0;
+		[$minSubChunkIndex, $maxSubChunkIndex] = self::getDimensionChunkBounds($dimensionId);
+		$subChunkCount = self::computeSubChunkCount($chunk, $minSubChunkIndex, $maxSubChunkIndex);
+		$blockTranslator = $typeConverter->getBlockTranslator();
 
-		[$minSubChunkIndex, ] = self::getDimensionChunkBounds($dimensionId);
-		for($y = $minSubChunkIndex; $writtenCount < $subChunkCount; ++$y, ++$writtenCount){
+		for($y = $minSubChunkIndex, $writtenCount = 0; $writtenCount < $subChunkCount; ++$y, ++$writtenCount){
 			$stream->clear();
-			self::serializeSubChunk($chunk->getSubChunk($y), $typeConverter->getBlockTranslator(), $stream, false);
+			self::serializeSubChunk($chunk->getSubChunk($y), $blockTranslator, $stream, false);
 			$subChunks[] = $stream->getData();
 		}
 
@@ -105,14 +109,18 @@ final class ChunkSerializer{
 	/**
 	 * @phpstan-param DimensionIds::* $dimensionId
 	 */
-	public static function serializeFullChunk(Chunk $chunk, int $dimensionId, TypeConverter $typeConverter, ?string $tiles = null) : string{
+	public static function serializeFullChunk(Chunk $chunk, int $dimensionId, TypeConverter $typeConverter, ?string $tiles = null, ?int $subChunkCount = null) : string{
 		$stream = new ByteBufferWriter();
 
-		foreach(self::serializeSubChunks($chunk, $dimensionId, $typeConverter) as $subChunk){
-			$stream->writeByteArray($subChunk);
+		[$minSubChunkIndex, $maxSubChunkIndex] = self::getDimensionChunkBounds($dimensionId);
+		$subChunkCount ??= self::computeSubChunkCount($chunk, $minSubChunkIndex, $maxSubChunkIndex);
+		$blockTranslator = $typeConverter->getBlockTranslator();
+
+		for($y = $minSubChunkIndex, $writtenCount = 0; $writtenCount < $subChunkCount; ++$y, ++$writtenCount){
+			self::serializeSubChunk($chunk->getSubChunk($y), $blockTranslator, $stream, false);
 		}
 
-		self::serializeBiomes($chunk, $dimensionId, $stream);
+		self::serializeBiomesRange($chunk, $minSubChunkIndex, $maxSubChunkIndex, $stream);
 		self::serializeChunkData($chunk, $stream, $typeConverter, $tiles);
 
 		return $stream->getData();
@@ -123,10 +131,14 @@ final class ChunkSerializer{
 	 */
 	public static function serializeBiomes(Chunk $chunk, int $dimensionId, ByteBufferWriter $stream) : void{
 		[$minSubChunkIndex, $maxSubChunkIndex] = self::getDimensionChunkBounds($dimensionId);
-		$biomeIdMap = LegacyBiomeIdToStringIdMap::getInstance();
+		self::serializeBiomesRange($chunk, $minSubChunkIndex, $maxSubChunkIndex, $stream);
+	}
+
+	private static function serializeBiomesRange(Chunk $chunk, int $minSubChunkIndex, int $maxSubChunkIndex, ByteBufferWriter $stream) : void{
+		$biomeMap = LegacyBiomeIdToStringIdMap::getInstance()->getLegacyToStringMap();
 		//all biomes must always be written :(
 		for($y = $minSubChunkIndex; $y <= $maxSubChunkIndex; ++$y){
-			self::serializeBiomePalette($chunk->getSubChunk($y)->getBiomeArray(), $biomeIdMap, $stream);
+			self::serializeBiomePalette($chunk->getSubChunk($y)->getBiomeArray(), $biomeMap, $stream);
 		}
 	}
 
@@ -151,20 +163,21 @@ final class ChunkSerializer{
 
 		Byte::writeUnsigned($stream, count($layers));
 
-		$blockStateDictionary = $blockTranslator->getBlockStateDictionary();
+		$blockStateDictionary = $persistentBlockStates ? $blockTranslator->getBlockStateDictionary() : null;
+		$nbtSerializer = $persistentBlockStates ? new NetworkNbtSerializer() : null;
 
 		foreach($layers as $blocks){
 			$bitsPerBlock = $blocks->getBitsPerBlock();
-			$words = $blocks->getWordArray();
 			Byte::writeUnsigned($stream, ($bitsPerBlock << 1) | ($persistentBlockStates ? 0 : 1));
-			$stream->writeByteArray($words);
+			if($bitsPerBlock !== 0){
+				$stream->writeByteArray($blocks->getWordArray());
+			}
 			$palette = $blocks->getPalette();
 
 			if($bitsPerBlock !== 0){
 				VarInt::writeSignedInt($stream, count($palette)); //yes, this is intentionally zigzag
 			}
-			if($persistentBlockStates){
-				$nbtSerializer = new NetworkNbtSerializer();
+			if($blockStateDictionary !== null && $nbtSerializer !== null){
 				foreach($palette as $p){
 					//TODO: introduce a binary cache for this
 					$state = $blockStateDictionary->generateDataFromStateId($blockTranslator->internalIdToNetworkId($p));
@@ -175,19 +188,20 @@ final class ChunkSerializer{
 					$stream->writeByteArray($nbtSerializer->write(new TreeRoot($state->toNbt())));
 				}
 			}else{
-				//we would use writeSignedIntArray() here, but the gains of writing in batch are negated by the cost of
-				//allocating a temporary array for the mapped palette IDs, especially for small palettes
-				foreach($palette as $p){
-					VarInt::writeSignedInt($stream, $blockTranslator->internalIdToNetworkId($p));
-				}
+				$blockTranslator->writeNetworkIds($stream, $palette);
 			}
 		}
 	}
 
-	private static function serializeBiomePalette(PalettedBlockArray $biomePalette, LegacyBiomeIdToStringIdMap $biomeIdMap, ByteBufferWriter $stream) : void{
+	/**
+	 * @phpstan-param array<int, string> $biomeMap
+	 */
+	private static function serializeBiomePalette(PalettedBlockArray $biomePalette, array $biomeMap, ByteBufferWriter $stream) : void{
 		$biomePaletteBitsPerBlock = $biomePalette->getBitsPerBlock();
 		Byte::writeUnsigned($stream, ($biomePaletteBitsPerBlock << 1) | 1); //the last bit is non-persistence (like for blocks), though it has no effect on biomes since they always use integer IDs
-		$stream->writeByteArray($biomePalette->getWordArray());
+		if($biomePaletteBitsPerBlock !== 0){
+			$stream->writeByteArray($biomePalette->getWordArray());
+		}
 
 		$biomePaletteArray = $biomePalette->getPalette();
 		if($biomePaletteBitsPerBlock !== 0){
@@ -197,7 +211,7 @@ final class ChunkSerializer{
 		foreach($biomePaletteArray as $p){
 			//we would use writeSignedIntArray() here, but the gains of writing in batch are negated by the cost of
 			//allocating a temporary array for the mapped palette IDs, especially for small palettes
-			VarInt::writeSignedInt($stream, $biomeIdMap->legacyToString($p) !== null ? $p : BiomeIds::OCEAN);
+			VarInt::writeSignedInt($stream, isset($biomeMap[$p]) ? $p : BiomeIds::OCEAN);
 		}
 	}
 

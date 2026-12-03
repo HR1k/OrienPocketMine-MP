@@ -24,12 +24,12 @@ declare(strict_types=1);
 namespace pocketmine\network\mcpe;
 
 use pmmp\encoding\ByteBufferWriter;
+use pmmp\encoding\VarInt;
 use pocketmine\network\mcpe\compression\CompressBatchPromise;
 use pocketmine\network\mcpe\compression\Compressor;
 use pocketmine\network\mcpe\convert\TypeConverter;
 use pocketmine\network\mcpe\protocol\LevelChunkPacket;
 use pocketmine\network\mcpe\protocol\ProtocolInfo;
-use pocketmine\network\mcpe\protocol\serializer\PacketBatch;
 use pocketmine\network\mcpe\protocol\types\ChunkPosition;
 use pocketmine\network\mcpe\protocol\types\DimensionIds;
 use pocketmine\network\mcpe\serializer\ChunkSerializer;
@@ -38,6 +38,7 @@ use pocketmine\thread\NonThreadSafeValue;
 use pocketmine\world\format\Chunk;
 use pocketmine\world\format\io\FastChunkSerializer;
 use function chr;
+use function strlen;
 
 class ChunkRequestTask extends AsyncTask{
 	private const TLS_KEY_PROMISE = "promise";
@@ -74,10 +75,9 @@ class ChunkRequestTask extends AsyncTask{
 
 		$subCount = ChunkSerializer::getSubChunkCount($chunk, $dimensionId);
 		$converter = TypeConverter::getInstance($this->mappingProtocol);
-		$payload = ChunkSerializer::serializeFullChunk($chunk, $dimensionId, $converter, $this->tiles);
+		$payload = ChunkSerializer::serializeFullChunk($chunk, $dimensionId, $converter, $this->tiles, $subCount);
 
-		$stream = new ByteBufferWriter();
-		PacketBatch::encodePackets($stream, $this->mappingProtocol, [LevelChunkPacket::create(
+		$packet = LevelChunkPacket::create(
 			new ChunkPosition($this->chunkX, $this->chunkZ),
 			$dimensionId,
 			$subCount,
@@ -86,7 +86,14 @@ class ChunkRequestTask extends AsyncTask{
 			[],
 			$payload,
 			false //vanilla only sets this when the chunk's biomes were changed by the Script API
-		)]);
+		);
+
+		$stream = new ByteBufferWriter();
+		$packet->encode($stream, $this->mappingProtocol);
+		$packetBuffer = $stream->getData();
+		$stream->clear();
+		VarInt::writeUnsignedInt($stream, strlen($packetBuffer));
+		$stream->writeByteArray($packetBuffer);
 
 		$compressor = $this->compressor->deserialize();
 		$protocolAddition = $this->mappingProtocol >= ProtocolInfo::PROTOCOL_1_20_60 ? chr($compressor->getNetworkType()->value) : '';
