@@ -23,10 +23,14 @@ declare(strict_types=1);
 
 namespace pocketmine\world\light;
 
+use pocketmine\world\format\Chunk;
 use pocketmine\world\format\LightArray;
+use pocketmine\world\format\PalettedBlockArray;
 use pocketmine\world\format\SubChunk;
 use pocketmine\world\utils\SubChunkExplorer;
 use pocketmine\world\utils\SubChunkExplorerStatus;
+use function assert;
+use function count;
 use function max;
 
 class BlockLightUpdate extends LightUpdate{
@@ -60,17 +64,25 @@ class BlockLightUpdate extends LightUpdate{
 			throw new \InvalidArgumentException("Chunk $chunkX $chunkZ does not exist");
 		}
 		$chunk = $this->subChunkExplorer->currentChunk;
+		assert($chunk !== null);
 
 		$lightSources = 0;
-		foreach($chunk->getSubChunks() as $subChunkY => $subChunk){
+		$baseX = $chunkX << SubChunk::COORD_BIT_SIZE;
+		$baseZ = $chunkZ << SubChunk::COORD_BIT_SIZE;
+		$lightEmitters = $this->lightEmitters;
+		for($subChunkY = Chunk::MIN_SUBCHUNK_INDEX; $subChunkY <= Chunk::MAX_SUBCHUNK_INDEX; ++$subChunkY){
+			$subChunk = $chunk->getSubChunk($subChunkY);
 			$subChunk->setBlockLightArray(LightArray::fill(0));
 
-			foreach($subChunk->getBlockLayers() as $layer){
-				foreach($layer->getPalette() as $state){
-					if(($this->lightEmitters[$state] ?? 0) > 0){
-						$lightSources += $this->scanForLightEmittingBlocks($subChunk, $chunkX << SubChunk::COORD_BIT_SIZE, $subChunkY << SubChunk::COORD_BIT_SIZE, $chunkZ << SubChunk::COORD_BIT_SIZE);
-						break 2;
-					}
+			$blockLayers = $subChunk->getBlockLayers();
+			if(count($blockLayers) === 0){
+				continue;
+			}
+			$layer = $blockLayers[0];
+			foreach($layer->getPalette() as $state){
+				if(($lightEmitters[$state] ?? 0) > 0){
+					$lightSources += $this->scanForLightEmittingBlocks($layer, $baseX, $subChunkY << SubChunk::COORD_BIT_SIZE, $baseZ);
+					break;
 				}
 			}
 		}
@@ -78,17 +90,37 @@ class BlockLightUpdate extends LightUpdate{
 		return $lightSources;
 	}
 
-	private function scanForLightEmittingBlocks(SubChunk $subChunk, int $baseX, int $baseY, int $baseZ) : int{
+	private function scanForLightEmittingBlocks(PalettedBlockArray $layer, int $baseX, int $baseY, int $baseZ) : int{
+		$lightEmitters = $this->lightEmitters;
+		if($layer->getBitsPerBlock() === 0){
+			$light = $lightEmitters[$layer->get(0, 0, 0)] ?? 0;
+			if($light <= 0){
+				return 0;
+			}
+			for($x = 0; $x < SubChunk::EDGE_LENGTH; ++$x){
+				$worldX = $baseX + $x;
+				for($z = 0; $z < SubChunk::EDGE_LENGTH; ++$z){
+					$worldZ = $baseZ + $z;
+					for($y = 0; $y < SubChunk::EDGE_LENGTH; ++$y){
+						$this->setAndUpdateLight($worldX, $baseY + $y, $worldZ, $light);
+					}
+				}
+			}
+			return SubChunk::EDGE_LENGTH * SubChunk::EDGE_LENGTH * SubChunk::EDGE_LENGTH;
+		}
+
 		$lightSources = 0;
 		for($x = 0; $x < SubChunk::EDGE_LENGTH; ++$x){
+			$worldX = $baseX + $x;
 			for($z = 0; $z < SubChunk::EDGE_LENGTH; ++$z){
+				$worldZ = $baseZ + $z;
 				for($y = 0; $y < SubChunk::EDGE_LENGTH; ++$y){
-					$light = $this->lightEmitters[$subChunk->getBlockStateId($x, $y, $z)] ?? 0;
+					$light = $lightEmitters[$layer->get($x, $y, $z)] ?? 0;
 					if($light > 0){
 						$this->setAndUpdateLight(
-							$baseX + $x,
+							$worldX,
 							$baseY + $y,
-							$baseZ + $z,
+							$worldZ,
 							$light
 						);
 						$lightSources++;
