@@ -26,6 +26,7 @@ namespace pocketmine\network\mcpe;
 use pmmp\encoding\ByteBufferReader;
 use pmmp\encoding\ByteBufferWriter;
 use pmmp\encoding\DataDecodeException;
+use pmmp\encoding\VarInt;
 use pocketmine\entity\effect\EffectInstance;
 use pocketmine\event\player\PlayerDuplicateLoginEvent;
 use pocketmine\event\player\PlayerIdentityVerifyEvent;
@@ -118,6 +119,7 @@ use pocketmine\promise\Promise;
 use pocketmine\promise\PromiseResolver;
 use pocketmine\Server;
 use pocketmine\timings\Timings;
+use pocketmine\timings\TimingsHandler;
 use pocketmine\utils\AssumptionFailedError;
 use pocketmine\utils\ObjectSet;
 use pocketmine\utils\TextFormat;
@@ -155,6 +157,7 @@ class NetworkSession{
 	private const INCOMING_GAME_PACKETS_BUFFER_TICKS = 100;
 
 	private const INCOMING_PACKET_BATCH_HARD_LIMIT = 300;
+	private const MAX_REUSABLE_BUFFER_SIZE = 65536;
 
 	private PacketRateLimiter $packetBatchLimiter;
 	private PacketRateLimiter $gamePacketLimiter;
@@ -185,6 +188,7 @@ class NetworkSession{
 	 * @phpstan-var list<string>
 	 */
 	private array $sendBuffer = [];
+	private ByteBufferWriter $sendWriter;
 	/**
 	 * @var PromiseResolver[]
 	 * @phpstan-var list<PromiseResolver<true>>
@@ -231,6 +235,7 @@ class NetworkSession{
 	){
 		$this->logger = new \PrefixedLogger($this->server->getLogger(), $this->getLogPrefix());
 
+		$this->sendWriter = new ByteBufferWriter();
 		$this->compressedQueue = new \SplQueue();
 
 		$this->disposeHooks = new ObjectSet();
@@ -476,7 +481,13 @@ class NetworkSession{
 			$count = 0;
 			try{
 				$stream = new ByteBufferReader($decompressed);
-				foreach(PacketBatch::decodeRaw($stream) as $buffer){
+				while($stream->getUnreadLength() > 0){
+					try{
+						$length = VarInt::readUnsignedInt($stream);
+						$buffer = $stream->readByteArray($length);
+					}catch(DataDecodeException $e){
+						throw new PacketDecodeException("Error decoding packet $count in batch: " . $e->getMessage(), 0, $e);
+					}
 					if(++$count >= self::INCOMING_PACKET_BATCH_HARD_LIMIT){
 						//this should be well more than enough; under normal conditions the game packet rate limiter
 						//will kick in well before this. This is only here to make sure we can't get huge batches of
@@ -534,8 +545,9 @@ class NetworkSession{
 			throw new PacketHandlingException("Unexpected non-serverbound packet");
 		}
 
-		$timings = Timings::getReceiveDataPacketTimings($packet);
-		$timings->startTiming();
+		$timingsEnabled = TimingsHandler::isEnabled();
+		$timings = $timingsEnabled ? Timings::getReceiveDataPacketTimings($packet) : null;
+		$timings?->startTiming();
 
 		try{
 			$handlerAction = PacketHandlerAction::DISCARD_WITH_DEBUG;
@@ -567,8 +579,8 @@ class NetworkSession{
 				return;
 			}
 
-			$decodeTimings = Timings::getDecodeDataPacketTimings($packet);
-			$decodeTimings->startTiming();
+			$decodeTimings = $timingsEnabled ? Timings::getDecodeDataPacketTimings($packet) : null;
+			$decodeTimings?->startTiming();
 			try{
 				$stream = new ByteBufferReader($buffer);
 				try{
@@ -581,7 +593,7 @@ class NetworkSession{
 					$this->logger->debug("Still " . strlen($remains) . " bytes unread in " . $packet->getName() . ": " . bin2hex($remains));
 				}
 			}finally{
-				$decodeTimings->stopTiming();
+				$decodeTimings?->stopTiming();
 			}
 
 			if(DataPacketReceiveEvent::hasHandlers()){
@@ -591,17 +603,17 @@ class NetworkSession{
 					return;
 				}
 			}
-			$handlerTimings = Timings::getHandleDataPacketTimings($packet);
-			$handlerTimings->startTiming();
+			$handlerTimings = $timingsEnabled ? Timings::getHandleDataPacketTimings($packet) : null;
+			$handlerTimings?->startTiming();
 			try{
 				if($this->handler === null || !$packet->handle($this->handler)){
 					$this->unhandledPacketDebug($packet, $buffer, "Handler rejected");
 				}
 			}finally{
-				$handlerTimings->stopTiming();
+				$handlerTimings?->stopTiming();
 			}
 		}finally{
-			$timings->stopTiming();
+			$timings?->stopTiming();
 		}
 	}
 
@@ -630,8 +642,8 @@ class NetworkSession{
 			throw new \InvalidArgumentException("Attempted to send " . get_class($packet) . " to " . $this->getDisplayName() . " too early");
 		}
 
-		$timings = Timings::getSendDataPacketTimings($packet);
-		$timings->startTiming();
+		$timings = TimingsHandler::isEnabled() ? Timings::getSendDataPacketTimings($packet) : null;
+		$timings?->startTiming();
 		try{
 			if(DataPacketSendEvent::hasHandlers()){
 				$ev = new DataPacketSendEvent([$this], [$packet]);
@@ -647,10 +659,13 @@ class NetworkSession{
 			if($ackReceiptResolver !== null){
 				$this->sendBufferAckPromises[] = $ackReceiptResolver;
 			}
-			$writer = new ByteBufferWriter();
+			$writer = $this->sendWriter;
 			foreach($packets as $evPacket){
 				$writer->clear(); //memory reuse let's gooooo
 				$this->addToSendBuffer(self::encodePacketTimed($writer, $this->getProtocolId(), $evPacket));
+			}
+			if($writer->getUsedLength() > self::MAX_REUSABLE_BUFFER_SIZE){
+				$this->sendWriter = new ByteBufferWriter();
 			}
 			if($immediate){
 				$this->flushGamePacketQueue();
@@ -658,7 +673,7 @@ class NetworkSession{
 
 			return true;
 		}finally{
-			$timings->stopTiming();
+			$timings?->stopTiming();
 		}
 	}
 
@@ -684,6 +699,10 @@ class NetworkSession{
 	 * @internal
 	 */
 	public static function encodePacketTimed(ByteBufferWriter $serializer, int $protocolId, ClientboundPacket $packet) : string{
+		if(!TimingsHandler::isEnabled()){
+			$packet->encode($serializer, $protocolId);
+			return $serializer->getData();
+		}
 		$timings = Timings::getEncodeDataPacketTimings($packet);
 		$timings->startTiming();
 		try{
@@ -710,13 +729,18 @@ class NetworkSession{
 					$syncMode = false;
 				}
 
-				$stream = new ByteBufferWriter();
+				$stream = $this->sendWriter;
+				$stream->clear();
 				PacketBatch::encodeRaw($stream, $this->sendBuffer);
+				$batchData = $stream->getData();
+				if($stream->getUsedLength() > self::MAX_REUSABLE_BUFFER_SIZE){
+					$this->sendWriter = new ByteBufferWriter();
+				}
 
 				if($this->enableCompression){
-					$batch = $this->server->prepareBatch($stream->getData(), $this->getProtocolId(), $this->compressor, $syncMode, Timings::$playerNetworkSendCompressSessionBuffer);
+					$batch = $this->server->prepareBatch($batchData, $this->getProtocolId(), $this->compressor, $syncMode, Timings::$playerNetworkSendCompressSessionBuffer);
 				}else{
-					$batch = $stream->getData();
+					$batch = $batchData;
 				}
 				$this->sendBuffer = [];
 				$ackPromises = $this->sendBufferAckPromises;
@@ -760,6 +784,10 @@ class NetworkSession{
 	private function queueCompressedNoGamePacketFlush(CompressBatchPromise|string $batch, bool $networkFlush = false, array $ackPromises = []) : void{
 		Timings::$playerNetworkSend->startTiming();
 		try{
+			if(is_string($batch) && $this->compressedQueue->isEmpty()){
+				$this->sendEncoded($batch, $networkFlush, $ackPromises);
+				return;
+			}
 			$this->compressedQueue->enqueue([$batch, $ackPromises, $networkFlush]);
 			if(is_string($batch)){
 				$this->flushCompressedQueue();
@@ -1482,11 +1510,13 @@ class NetworkSession{
 			$this->player->doChunkRequests();
 
 			$dirtyAttributes = $this->player->getAttributeMap()->needSend();
-			$this->entityEventBroadcaster->syncAttributes([$this], $this->player, $dirtyAttributes);
-			foreach($dirtyAttributes as $attribute){
-				//TODO: we might need to send these to other players in the future
-				//if that happens, this will need to become more complex than a flag on the attribute itself
-				$attribute->markSynchronized();
+			if(count($dirtyAttributes) > 0){
+				$this->entityEventBroadcaster->syncAttributes([$this], $this->player, $dirtyAttributes);
+				foreach($dirtyAttributes as $attribute){
+					//TODO: we might need to send these to other players in the future
+					//if that happens, this will need to become more complex than a flag on the attribute itself
+					$attribute->markSynchronized();
+				}
 			}
 		}
 		Timings::$playerNetworkSendInventorySync->startTiming();

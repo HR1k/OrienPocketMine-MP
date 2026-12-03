@@ -43,34 +43,73 @@ final class NetworkBroadcastUtils{
 		if(count($packets) === 0){
 			throw new \InvalidArgumentException("Cannot broadcast empty list of packets");
 		}
+		if(count($recipients) === 0){
+			return false;
+		}
 
-		return Timings::$broadcastPackets->time(function() use ($recipients, $packets) : bool{
-			/** @var NetworkSession[] $sessions */
-			$sessions = [];
-			foreach($recipients as $player){
-				if($player->isConnected()){
-					$sessions[] = $player->getNetworkSession();
+		Timings::$broadcastPackets->startTiming();
+		try{
+			if(count($recipients) === 1){
+				foreach($recipients as $player){
+					if(!$player->isConnected()){
+						return false;
+					}
+					$session = $player->getNetworkSession();
+					$session->getBroadcaster()->broadcastPackets([spl_object_id($session) => $session], $packets);
+					return true;
 				}
 			}
-			if(count($sessions) === 0){
+
+			/** @var PacketBroadcaster|null $firstBroadcaster */
+			$firstBroadcaster = null;
+			/** @var array<int, NetworkSession> $firstTargets */
+			$firstTargets = [];
+			/** @var array<int, PacketBroadcaster> $uniqueBroadcasters */
+			$uniqueBroadcasters = [];
+			/** @var array<int, array<int, NetworkSession>> $broadcasterTargets */
+			$broadcasterTargets = [];
+			$multiBroadcaster = false;
+
+			foreach($recipients as $player){
+				if(!$player->isConnected()){
+					continue;
+				}
+				$session = $player->getNetworkSession();
+				$broadcaster = $session->getBroadcaster();
+				if($broadcaster === $firstBroadcaster && !$multiBroadcaster){
+					$firstTargets[spl_object_id($session)] = $session;
+				}elseif($firstBroadcaster === null){
+					$firstBroadcaster = $broadcaster;
+					$firstTargets[spl_object_id($session)] = $session;
+				}else{
+					if(!$multiBroadcaster){
+						$multiBroadcaster = true;
+						$firstId = spl_object_id($firstBroadcaster);
+						$uniqueBroadcasters[$firstId] = $firstBroadcaster;
+						$broadcasterTargets[$firstId] = $firstTargets;
+					}
+					$broadcasterId = spl_object_id($broadcaster);
+					$uniqueBroadcasters[$broadcasterId] = $broadcaster;
+					$broadcasterTargets[$broadcasterId][spl_object_id($session)] = $session;
+				}
+			}
+
+			if($firstBroadcaster === null){
 				return false;
 			}
 
-			/** @var PacketBroadcaster[] $uniqueBroadcasters */
-			$uniqueBroadcasters = [];
-			/** @var NetworkSession[][] $broadcasterTargets */
-			$broadcasterTargets = [];
-			foreach($sessions as $recipient){
-				$broadcaster = $recipient->getBroadcaster();
-				$uniqueBroadcasters[spl_object_id($broadcaster)] = $broadcaster;
-				$broadcasterTargets[spl_object_id($broadcaster)][spl_object_id($recipient)] = $recipient;
-			}
-			foreach($uniqueBroadcasters as $broadcaster){
-				$broadcaster->broadcastPackets($broadcasterTargets[spl_object_id($broadcaster)], $packets);
+			if(!$multiBroadcaster){
+				$firstBroadcaster->broadcastPackets($firstTargets, $packets);
+			}else{
+				foreach($uniqueBroadcasters as $broadcasterId => $broadcaster){
+					$broadcaster->broadcastPackets($broadcasterTargets[$broadcasterId], $packets);
+				}
 			}
 
 			return true;
-		});
+		}finally{
+			Timings::$broadcastPackets->stopTiming();
+		}
 	}
 
 	/**
@@ -78,18 +117,54 @@ final class NetworkBroadcastUtils{
 	 * @phpstan-param \Closure(EntityEventBroadcaster, array<int, NetworkSession>) : void $callback
 	 */
 	public static function broadcastEntityEvent(array $recipients, \Closure $callback) : void{
+		if(count($recipients) === 0){
+			return;
+		}
+		if(count($recipients) === 1){
+			foreach($recipients as $recipient){
+				$session = $recipient->getNetworkSession();
+				$callback($session->getEntityEventBroadcaster(), [spl_object_id($session) => $session]);
+				return;
+			}
+		}
+
+		/** @var EntityEventBroadcaster|null $firstBroadcaster */
+		$firstBroadcaster = null;
+		/** @var array<int, NetworkSession> $firstTargets */
+		$firstTargets = [];
+		/** @var array<int, EntityEventBroadcaster> $uniqueBroadcasters */
 		$uniqueBroadcasters = [];
+		/** @var array<int, array<int, NetworkSession>> $broadcasterTargets */
 		$broadcasterTargets = [];
 
 		foreach($recipients as $recipient){
 			$session = $recipient->getNetworkSession();
 			$broadcaster = $session->getEntityEventBroadcaster();
-			$uniqueBroadcasters[spl_object_id($broadcaster)] = $broadcaster;
-			$broadcasterTargets[spl_object_id($broadcaster)][spl_object_id($session)] = $session;
+			if($firstBroadcaster === null){
+				$firstBroadcaster = $broadcaster;
+				$firstTargets[spl_object_id($session)] = $session;
+			}elseif($broadcaster === $firstBroadcaster && count($uniqueBroadcasters) === 0){
+				$firstTargets[spl_object_id($session)] = $session;
+			}else{
+				if(count($uniqueBroadcasters) === 0){
+					$firstId = spl_object_id($firstBroadcaster);
+					$uniqueBroadcasters[$firstId] = $firstBroadcaster;
+					$broadcasterTargets[$firstId] = $firstTargets;
+				}
+				$broadcasterId = spl_object_id($broadcaster);
+				$uniqueBroadcasters[$broadcasterId] = $broadcaster;
+				$broadcasterTargets[$broadcasterId][spl_object_id($session)] = $session;
+			}
 		}
 
-		foreach($uniqueBroadcasters as $k => $broadcaster){
-			$callback($broadcaster, $broadcasterTargets[$k]);
+		if(count($uniqueBroadcasters) === 0){
+			if($firstBroadcaster !== null){
+				$callback($firstBroadcaster, $firstTargets);
+			}
+		}else{
+			foreach($uniqueBroadcasters as $k => $broadcaster){
+				$callback($broadcaster, $broadcasterTargets[$k]);
+			}
 		}
 	}
 }

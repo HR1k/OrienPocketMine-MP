@@ -28,18 +28,28 @@ use pocketmine\event\server\DataPacketSendEvent;
 use pocketmine\network\mcpe\protocol\serializer\PacketBatch;
 use pocketmine\Server;
 use pocketmine\timings\Timings;
+use pocketmine\network\mcpe\compression\Compressor;
 use function count;
-use function log;
 use function spl_object_id;
 use function strlen;
 
 final class StandardPacketBroadcaster implements PacketBroadcaster{
+	private const MAX_REUSABLE_BUFFER_SIZE = 65536;
+
+	private ByteBufferWriter $writer;
+
 	public function __construct(
 		private Server $server,
 		private int $protocolId
-	){}
+	){
+		$this->writer = new ByteBufferWriter();
+	}
 
 	public function broadcastPackets(array $recipients, array $packets) : void{
+		if(count($recipients) === 0 || count($packets) === 0){
+			return;
+		}
+
 		//TODO: this shouldn't really be called here, since the broadcaster might be replaced by an alternative
 		//implementation that doesn't fire events
 		if(DataPacketSendEvent::hasHandlers()){
@@ -49,50 +59,116 @@ final class StandardPacketBroadcaster implements PacketBroadcaster{
 				return;
 			}
 			$packets = $ev->getPackets();
+			if(count($packets) === 0){
+				return;
+			}
 		}
 
-		$compressors = [];
-
-		$targetsByCompressor = [];
-		foreach($recipients as $recipient){
-			//TODO: different compressors might be compatible, it might not be necessary to split them up by object
-			$compressor = $recipient->getCompressor();
-			$compressors[spl_object_id($compressor)] = $compressor;
-
-			$targetsByCompressor[spl_object_id($compressor)][] = $recipient;
-		}
-
-		$totalLength = 0;
-		$packetBuffers = [];
-		$writer = new ByteBufferWriter();
-		foreach($packets as $packet){
-			$writer->clear(); //memory reuse let's gooooo
-			$buffer = NetworkSession::encodePacketTimed($writer, $this->protocolId, $packet);
-			//varint length prefix + packet buffer
-			$totalLength += (((int) log(strlen($buffer), 128)) + 1) + strlen($buffer);
-			$packetBuffers[] = $buffer;
-		}
-
-		foreach($targetsByCompressor as $compressorId => $compressorTargets){
-			$compressor = $compressors[$compressorId];
-
-			$threshold = $compressor->getCompressionThreshold();
-			if(count($compressorTargets) > 1 && $threshold !== null && $totalLength >= $threshold){
-				//do not prepare shared batch unless we're sure it will be compressed
-				$stream = new ByteBufferWriter();
-				PacketBatch::encodeRaw($stream, $packetBuffers);
-				$batchBuffer = $stream->getData();
-
-				$batch = $this->server->prepareBatch($batchBuffer, $this->protocolId, $compressor, timings: Timings::$playerNetworkSendCompressBroadcast);
-				foreach($compressorTargets as $target){
-					$target->queueCompressed($batch);
+		$writer = $this->writer;
+		try{
+			if(count($recipients) === 1){
+				foreach($recipients as $target){
+					foreach($packets as $packet){
+						$writer->clear();
+						$target->addToSendBuffer(NetworkSession::encodePacketTimed($writer, $this->protocolId, $packet));
+					}
+					return;
 				}
-			}else{
-				foreach($compressorTargets as $target){
-					foreach($packetBuffers as $packetBuffer){
-						$target->addToSendBuffer($packetBuffer);
+			}
+
+			/** @var Compressor|null $firstCompressor */
+			$firstCompressor = null;
+			$multiCompressor = false;
+			foreach($recipients as $recipient){
+				//TODO: different compressors might be compatible, it might not be necessary to split them up by object
+				$compressor = $recipient->getCompressor();
+				if($compressor === $firstCompressor){
+					continue;
+				}
+				if($firstCompressor === null){
+					$firstCompressor = $compressor;
+				}else{
+					$multiCompressor = true;
+					break;
+				}
+			}
+
+			/** @var array<int, Compressor> $compressors */
+			$compressors = [];
+			/** @var array<int, list<NetworkSession>> $targetsByCompressor */
+			$targetsByCompressor = [];
+			if($multiCompressor){
+				foreach($recipients as $recipient){
+					$compressor = $recipient->getCompressor();
+					$compressorId = spl_object_id($compressor);
+					$compressors[$compressorId] = $compressor;
+					$targetsByCompressor[$compressorId][] = $recipient;
+				}
+			}
+
+			$totalLength = 0;
+			$packetBuffers = [];
+			foreach($packets as $packet){
+				$writer->clear(); //memory reuse let's gooooo
+				$buffer = NetworkSession::encodePacketTimed($writer, $this->protocolId, $packet);
+				//varint length prefix + packet buffer
+				$len = strlen($buffer);
+				$totalLength += $len + ($len < 128 ? 1 : ($len < 16384 ? 2 : ($len < 2097152 ? 3 : ($len < 268435456 ? 4 : 5))));
+				$packetBuffers[] = $buffer;
+			}
+
+			if(!$multiCompressor){
+				if($firstCompressor === null){
+					return;
+				}
+				$threshold = $firstCompressor->getCompressionThreshold();
+				if($threshold !== null && $totalLength >= $threshold){
+					$writer->clear();
+					PacketBatch::encodeRaw($writer, $packetBuffers);
+					$batchBuffer = $writer->getData();
+
+					$batch = $this->server->prepareBatch($batchBuffer, $this->protocolId, $firstCompressor, timings: Timings::$playerNetworkSendCompressBroadcast);
+					foreach($recipients as $target){
+						$target->queueCompressed($batch);
+					}
+				}else{
+					foreach($recipients as $target){
+						foreach($packetBuffers as $packetBuffer){
+							$target->addToSendBuffer($packetBuffer);
+						}
 					}
 				}
+				return;
+			}
+
+			$batchBuffer = null;
+			foreach($targetsByCompressor as $compressorId => $compressorTargets){
+				$compressor = $compressors[$compressorId];
+
+				$threshold = $compressor->getCompressionThreshold();
+				if(count($compressorTargets) > 1 && $threshold !== null && $totalLength >= $threshold){
+					//do not prepare shared batch unless we're sure it will be compressed
+					if($batchBuffer === null){
+						$writer->clear();
+						PacketBatch::encodeRaw($writer, $packetBuffers);
+						$batchBuffer = $writer->getData();
+					}
+
+					$batch = $this->server->prepareBatch($batchBuffer, $this->protocolId, $compressor, timings: Timings::$playerNetworkSendCompressBroadcast);
+					foreach($compressorTargets as $target){
+						$target->queueCompressed($batch);
+					}
+				}else{
+					foreach($compressorTargets as $target){
+						foreach($packetBuffers as $packetBuffer){
+							$target->addToSendBuffer($packetBuffer);
+						}
+					}
+				}
+			}
+		}finally{
+			if($writer->getUsedLength() > self::MAX_REUSABLE_BUFFER_SIZE){
+				$this->writer = new ByteBufferWriter();
 			}
 		}
 	}

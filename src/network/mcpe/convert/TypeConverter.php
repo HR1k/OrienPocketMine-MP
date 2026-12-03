@@ -388,8 +388,9 @@ class TypeConverter{
 		$converterRecipients = [];
 		foreach($players as $recipient){
 			$typeConverter = $recipient->getNetworkSession()->getTypeConverter();
-			$typeConverters[spl_object_id($typeConverter)] = $typeConverter;
-			$converterRecipients[spl_object_id($typeConverter)][spl_object_id($recipient)] = $recipient;
+			$converterId = spl_object_id($typeConverter);
+			$typeConverters[$converterId] = $typeConverter;
+			$converterRecipients[$converterId][spl_object_id($recipient)] = $recipient;
 		}
 
 		return [
@@ -398,15 +399,55 @@ class TypeConverter{
 		];
 	}
 
+	private static ?CallbackType $broadcastCallbackType = null;
+
 	/**
 	 * @param Player[] $players
 	 * @phpstan-param \Closure(TypeConverter) : ClientboundPacket[] $closure
 	 */
 	public static function broadcastByTypeConverter(array $players, \Closure $closure) : void{
-		Utils::validateCallableSignature(new CallbackType(
+		if(count($players) === 0){
+			return;
+		}
+
+		Utils::validateCallableSignature(self::$broadcastCallbackType ??= new CallbackType(
 			new ReturnType(BuiltInTypes::ARRAY, ReturnType::COVARIANT),
 			new ParameterType('typeConverter', TypeConverter::class),
 		), $closure);
+
+		self::broadcastByTypeConverterUnchecked($players, $closure);
+	}
+
+	/**
+	 * @internal
+	 *
+	 * @param Player[] $players
+	 * @phpstan-param \Closure(TypeConverter) : ClientboundPacket[] $closure
+	 */
+	public static function broadcastByTypeConverterUnchecked(array $players, \Closure $closure) : void{
+		if(count($players) === 0){
+			return;
+		}
+
+		$firstConverter = null;
+		$multiConverter = false;
+		foreach($players as $recipient){
+			$typeConverter = $recipient->getNetworkSession()->getTypeConverter();
+			if($firstConverter === null){
+				$firstConverter = $typeConverter;
+			}elseif($typeConverter !== $firstConverter){
+				$multiConverter = true;
+				break;
+			}
+		}
+
+		if(!$multiConverter){
+			$packets = $closure($firstConverter);
+			if(count($packets) > 0){
+				NetworkBroadcastUtils::broadcastPackets($players, $packets);
+			}
+			return;
+		}
 
 		[$typeConverters, $converterRecipients] = self::sortByConverter($players);
 

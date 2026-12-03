@@ -1496,7 +1496,7 @@ class Server{
 			$timings->startTiming();
 
 			$threshold = $compressor->getCompressionThreshold();
-			if(($threshold === null || strlen($buffer) < $compressor->getCompressionThreshold()) && $protocolId >= ProtocolInfo::PROTOCOL_1_20_60){
+			if(($threshold === null || strlen($buffer) < $threshold) && $protocolId >= ProtocolInfo::PROTOCOL_1_20_60){
 				$compressionType = CompressionAlgorithm::NONE;
 				$compressed = $buffer;
 
