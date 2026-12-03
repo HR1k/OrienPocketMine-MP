@@ -24,6 +24,8 @@ declare(strict_types=1);
 namespace pocketmine\network\mcpe\convert;
 
 use pocketmine\data\bedrock\BedrockDataFiles;
+use pmmp\encoding\ByteBufferWriter;
+use pmmp\encoding\VarInt;
 use pocketmine\data\bedrock\block\BlockStateData;
 use pocketmine\data\bedrock\block\BlockStateSerializeException;
 use pocketmine\data\bedrock\block\BlockStateSerializer;
@@ -232,6 +234,17 @@ final class BlockTranslator{
 		}
 
 		return $this->networkIdCache[$internalStateId] = $networkId;
+	}
+
+	/**
+	 * @internal
+	 * @param int[] $palette
+	 * @phpstan-param list<int> $palette
+	 */
+	public function writeNetworkIds(ByteBufferWriter $stream, array $palette) : void{
+		foreach($palette as $internalStateId){
+			VarInt::writeSignedInt($stream, $this->networkIdCache[$internalStateId] ?? $this->internalIdToNetworkId($internalStateId));
+		}
 	}
 
 	/**
