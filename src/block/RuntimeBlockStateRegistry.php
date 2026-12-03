@@ -87,6 +87,13 @@ class RuntimeBlockStateRegistry{
 	 */
 	public array $collisionInfo = [];
 
+	/**
+	 * Set of state IDs whose blocks may have entity collision (override hasEntityCollision() or readStateFromWorld()).
+	 * @var true[]
+	 * @phpstan-var array<int, true>
+	 */
+	public array $mayHaveEntityCollision = [];
+
 	public function __construct(){
 		foreach(VanillaBlocks::getAll() as $block){
 			$this->register($block);
@@ -191,6 +198,9 @@ class RuntimeBlockStateRegistry{
 			}
 
 			$this->collisionInfo[$index] = self::calculateCollisionInfo($block);
+			if(self::overridesBlockMethod($block->hasEntityCollision(...)) || self::overridesBlockMethod($block->readStateFromWorld(...))){
+				$this->mayHaveEntityCollision[$index] = true;
+			}
 		}
 	}
 

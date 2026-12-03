@@ -48,7 +48,9 @@ use pocketmine\thread\Thread;
 use pocketmine\thread\ThreadCrashException;
 use function microtime;
 use function ord;
+use function substr;
 use function time_sleep_until;
+use function unpack;
 
 /**
  * @internal
@@ -132,8 +134,9 @@ final class NetherNetThread extends Thread{
 	protected function onRun() : void{
 		\GlobalLogger::set($this->logger);
 
+		$notifier = $this->sleeperEntry->createNotifier();
 		$in = new NetherNetChannel($this->mainToThread);
-		$out = new NetherNetChannel($this->threadToMain, $this->sleeperEntry->createNotifier());
+		$out = new NetherNetChannel($this->threadToMain);
 
 		$listener = new NetherNetSessionListener($out);
 		//nothing is advertised until the main thread has said what to advertise
@@ -159,22 +162,36 @@ final class NetherNetThread extends Thread{
 
 		while(!$this->isKilled){
 			$start = microtime(true);
+			$bytesBefore = $out->getTotalBytes();
 
 			$listener->setConsumedBytes($this->consumedBytes);
 			$server->tick();
 
 			$this->handleInbound($in, $server, $ipcSignaling, $serverInfo);
 
+			if($out->getTotalBytes() !== $bytesBefore){
+				$notifier->wakeupSleeper();
+			}
+
 			self::sleepUntilNextTick($start);
 		}
+		$bytesBefore = $out->getTotalBytes();
 		$this->handleInbound($in, $server, $ipcSignaling, $serverInfo);
+		if($out->getTotalBytes() !== $bytesBefore){
+			$notifier->wakeupSleeper();
+		}
 
 		$server->initiateShutdown();
 		$deadline = microtime(true) + self::SHUTDOWN_DRAIN_TIMEOUT;
 		while($server->getState() !== ServerState::STOPPED && microtime(true) < $deadline){
 			$start = microtime(true);
+			$bytesBefore = $out->getTotalBytes();
 
 			$server->tick();
+
+			if($out->getTotalBytes() !== $bytesBefore){
+				$notifier->wakeupSleeper();
+			}
 
 			self::sleepUntilNextTick($start);
 		}
@@ -238,8 +255,25 @@ final class NetherNetThread extends Thread{
 
 	private function handleInbound(NetherNetChannel $in, NetherNetServer $server, NetherNetIpcSignaling $ipcSignaling, MutableServerInfoProvider $serverInfo) : void{
 		while(($message = $in->read()) !== null){
+			$type = ord($message[0]);
+			if($type === NetherNetIpc::M2T_SEND || $type === NetherNetIpc::M2T_SEND_UNRELIABLE){
+				/** @var array{id: int, receipt: int}|false $header */
+				$header = unpack("Nid/Nreceipt", $message, 1);
+				if($header === false){
+					continue;
+				}
+				$receiptId = $header["receipt"];
+				$server->sendPacket(
+					$header["id"],
+					substr($message, 9),
+					$type === NetherNetIpc::M2T_SEND_UNRELIABLE ? Reliability::UNRELIABLE : Reliability::RELIABLE,
+					$receiptId === 0 ? null : $receiptId - 1
+				);
+				continue;
+			}
+
 			$reader = new ByteBufferReader($message);
-			$type = ord($reader->readByteArray(1));
+			$reader->readByteArray(1);
 
 			if($type === NetherNetIpc::M2T_SET_SERVER_DATA){
 				try{
@@ -281,20 +315,10 @@ final class NetherNetThread extends Thread{
 				continue;
 			}
 
-			$sessionId = VarInt::readUnsignedInt($reader);
 			if($type === NetherNetIpc::M2T_CLOSE_SESSION){
-				$server->closeSession($sessionId);
+				$server->closeSession(VarInt::readUnsignedInt($reader));
 				continue;
 			}
-
-			// 0 means no receipt requested; valid receipt IDs are incremented by 1
-			$receiptId = VarInt::readUnsignedInt($reader);
-			$server->sendPacket(
-				$sessionId,
-				$reader->readByteArray($reader->getUnreadLength()),
-				$type === NetherNetIpc::M2T_SEND_UNRELIABLE ? Reliability::UNRELIABLE : Reliability::RELIABLE,
-				$receiptId === 0 ? null : $receiptId - 1
-			);
 		}
 	}
 
