@@ -338,6 +338,19 @@ class Item implements \JsonSerializable{
 	}
 
 	protected function serializeCompoundTag(CompoundTag $tag) : void{
+		if(
+			$tag->count() === 0 &&
+			$this->customName === "" &&
+			count($this->lore) === 0 &&
+			count($this->enchantments) === 0 &&
+			$this->blockEntityTag === null &&
+			count($this->canPlaceOn) === 0 &&
+			count($this->canDestroy) === 0 &&
+			!$this->keepOnDeath
+		){
+			return;
+		}
+
 		$display = $tag->getCompoundTag(self::TAG_DISPLAY);
 
 		if($this->customName !== ""){

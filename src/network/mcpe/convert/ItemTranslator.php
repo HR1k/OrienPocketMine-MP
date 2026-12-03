@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace pocketmine\network\mcpe\convert;
 
+use pocketmine\data\bedrock\block\BlockStateData;
 use pocketmine\data\bedrock\item\BlockItemIdMap;
 use pocketmine\data\bedrock\item\downgrade\ItemIdMetaDowngrader;
 use pocketmine\data\bedrock\item\ItemDeserializer;
@@ -42,6 +43,11 @@ use pocketmine\world\format\io\GlobalItemDataHandlers;
  */
 final class ItemTranslator{
 	public const NO_BLOCK_RUNTIME_ID = 0; //this is technically a valid block runtime ID, but is used to represent "no block" (derp mojang)
+
+	/**
+	 * @phpstan-var \WeakMap<BlockStateData, int>|null
+	 */
+	private ?\WeakMap $blockStateIdCache = null;
 
 	public function __construct(
 		private ItemTypeDictionary $itemTypeDictionary,
@@ -73,7 +79,7 @@ final class ItemTranslator{
 	public function toNetworkId(Item $item) : array{
 		//TODO: we should probably come up with a cache for this
 
-		$itemData = $this->itemSerializer->serializeType($item, $this->itemDataDowngrader);
+		$itemData = $this->itemSerializer->serializeTypeWithoutTag($item, $this->itemDataDowngrader);
 
 		try {
 			$numericId = $this->itemTypeDictionary->fromStringId($itemData->getName());
@@ -84,9 +90,14 @@ final class ItemTranslator{
 		$blockStateData = $itemData->getBlock();
 
 		if($blockStateData !== null){
-			$blockRuntimeId = $this->blockStateDictionary->lookupStateIdFromData($blockStateData);
+			$blockStateIdCache = $this->blockStateIdCache ??= new \WeakMap();
+			$blockRuntimeId = $blockStateIdCache[$blockStateData] ?? null;
 			if($blockRuntimeId === null){
-				throw new ItemTypeSerializeException("Unmapped blockstate returned by blockstate serializer: " . $blockStateData->toNbt());
+				$blockRuntimeId = $this->blockStateDictionary->lookupStateIdFromData($blockStateData);
+				if($blockRuntimeId === null){
+					throw new ItemTypeSerializeException("Unmapped blockstate returned by blockstate serializer: " . $blockStateData->toNbt());
+				}
+				$blockStateIdCache[$blockStateData] = $blockRuntimeId;
 			}
 		}else{
 			$blockRuntimeId = null;

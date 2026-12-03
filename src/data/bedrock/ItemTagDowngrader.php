@@ -63,7 +63,7 @@ final class ItemTagDowngrader{
 	 */
 	public function mapHasTags(array $tags) : bool {
 		foreach ($tags as $tag){
-			if (count($this->map->getIdsForTag($tag)) === 0){
+			if (!$this->map->hasTag($tag)){
 				return false;
 			}
 		}
@@ -150,7 +150,14 @@ final class ItemTagDowngrader{
 	 * @return list<ShapelessRecipe>
 	 */
 	public function downgradeShapelessRecipe(ShapelessRecipe $recipe) : array {
+		if(count($this->tagToIdsMap) === 0){
+			return [$recipe];
+		}
+
 		$notIncludedWildcardIngredients = $this->getNotIncludedWildcardIds($ingredients = $recipe->getIngredientList());
+		if(count($notIncludedWildcardIngredients) === 0){
+			return [$recipe];
+		}
 		$downgradedRecipes = [];
 
 		if($this->mapHasTags(array_keys($notIncludedWildcardIngredients))){
@@ -171,7 +178,14 @@ final class ItemTagDowngrader{
 	 * @return list<ShapedRecipe>
 	 */
 	public function downgradeShapedRecipe(ShapedRecipe $recipe) : array {
+		if(count($this->tagToIdsMap) === 0){
+			return [$recipe];
+		}
+
 		$notIncludedWildcardIngredients = $this->getNotIncludedWildcardIds($ingredients = $recipe->getIngredientsByChar());
+		if(count($notIncludedWildcardIngredients) === 0){
+			return [$recipe];
+		}
 		$downgradedRecipes = [];
 
 		if($this->mapHasTags(array_keys($notIncludedWildcardIngredients))){
