@@ -1736,8 +1736,28 @@ class World implements ChunkManager{
 	 * @return AxisAlignedBB[]
 	 * @phpstan-return list<AxisAlignedBB>
 	 */
-	private function getBlockCollisionBoxesForCell(int $x, int $y, int $z, array $collisionInfo) : array{
-		$stateCollisionInfo = $this->getBlockCollisionInfo($x, $y, $z, $collisionInfo);
+	private function getBlockCollisionBoxesForCell(int $x, int $y, int $z, array $collisionInfo, ?Chunk $chunk) : array{
+		$subChunk = null;
+		$lx = $x & SubChunk::COORD_MASK;
+		$ly = $y & SubChunk::COORD_MASK;
+		$lz = $z & SubChunk::COORD_MASK;
+
+		if($chunk !== null && $y >= $this->minY && $y < $this->maxY){
+			$subChunk = $chunk->getSubChunk($y >> SubChunk::COORD_BIT_SIZE);
+			if(
+				$lx > 0 && $lx < SubChunk::COORD_MASK &&
+				$ly > 0 && $ly < SubChunk::COORD_MASK &&
+				$lz > 0 && $lz < SubChunk::COORD_MASK &&
+				$subChunk->isEmptyFast() &&
+				$collisionInfo[$subChunk->getEmptyBlockId()] === RuntimeBlockStateRegistry::COLLISION_NONE
+			){
+				return [];
+			}
+			$stateCollisionInfo = $collisionInfo[$subChunk->getBlockStateId($lx, $ly, $lz)];
+		}else{
+			$stateCollisionInfo = RuntimeBlockStateRegistry::COLLISION_NONE;
+		}
+
 		$boxes = match($stateCollisionInfo){
 			RuntimeBlockStateRegistry::COLLISION_NONE => [],
 			RuntimeBlockStateRegistry::COLLISION_CUBE => [AxisAlignedBB::one()->offset($x, $y, $z)],
@@ -1748,14 +1768,18 @@ class World implements ChunkManager{
 		if($stateCollisionInfo !== RuntimeBlockStateRegistry::COLLISION_CUBE){
 			$cellBB = null;
 			foreach(Facing::OFFSET as [$dx, $dy, $dz]){
-				$offsetX = $x + $dx;
-				$offsetY = $y + $dy;
-				$offsetZ = $z + $dz;
-				$stateCollisionInfo = $this->getBlockCollisionInfo($offsetX, $offsetY, $offsetZ, $collisionInfo);
-				if($stateCollisionInfo === RuntimeBlockStateRegistry::COLLISION_MAY_OVERFLOW){
+				$nlx = $lx + $dx;
+				$nly = $ly + $dy;
+				$nlz = $lz + $dz;
+				if($subChunk !== null && ($nlx | $nly | $nlz) >= 0 && $nlx <= SubChunk::COORD_MASK && $nly <= SubChunk::COORD_MASK && $nlz <= SubChunk::COORD_MASK){
+					$neighborCollisionInfo = $collisionInfo[$subChunk->getBlockStateId($nlx, $nly, $nlz)];
+				}else{
+					$neighborCollisionInfo = $this->getBlockCollisionInfo($x + $dx, $y + $dy, $z + $dz, $collisionInfo);
+				}
+				if($neighborCollisionInfo === RuntimeBlockStateRegistry::COLLISION_MAY_OVERFLOW){
 					//avoid allocating this unless it's needed
 					$cellBB ??= AxisAlignedBB::one()->offset($x, $y, $z);
-					$extraBoxes = $this->getBlockAt($offsetX, $offsetY, $offsetZ)->getCollisionBoxes();
+					$extraBoxes = $this->getBlockAt($x + $dx, $y + $dy, $z + $dz)->getCollisionBoxes();
 					foreach($extraBoxes as $extraBox){
 						if($extraBox->intersectsWith($cellBB)){
 							$boxes[] = $extraBox;
@@ -1783,14 +1807,25 @@ class World implements ChunkManager{
 		$collides = [];
 
 		$collisionInfo = $this->blockStateRegistry->collisionInfo;
+		$lastChunkX = null;
+		$lastChunkZ = null;
+		$chunkPosHash = 0;
+		$chunk = null;
 
 		for($z = $minZ; $z <= $maxZ; ++$z){
+			$chunkZ = $z >> Chunk::COORD_BIT_SIZE;
 			for($x = $minX; $x <= $maxX; ++$x){
-				$chunkPosHash = World::chunkHash($x >> Chunk::COORD_BIT_SIZE, $z >> Chunk::COORD_BIT_SIZE);
+				$chunkX = $x >> Chunk::COORD_BIT_SIZE;
+				if($chunkX !== $lastChunkX || $chunkZ !== $lastChunkZ){
+					$chunkPosHash = World::chunkHash($chunkX, $chunkZ);
+					$chunk = $this->chunks[$chunkPosHash] ?? null;
+					$lastChunkX = $chunkX;
+					$lastChunkZ = $chunkZ;
+				}
 				for($y = $minY; $y <= $maxY; ++$y){
 					$relativeBlockHash = World::chunkBlockHash($x, $y, $z);
 
-					$boxes = $this->blockCollisionBoxCache[$chunkPosHash][$relativeBlockHash] ??= $this->getBlockCollisionBoxesForCell($x, $y, $z, $collisionInfo);
+					$boxes = $this->blockCollisionBoxCache[$chunkPosHash][$relativeBlockHash] ??= $this->getBlockCollisionBoxesForCell($x, $y, $z, $collisionInfo, $chunk);
 
 					foreach($boxes as $blockBB){
 						if($blockBB->intersectsWith($bb)){

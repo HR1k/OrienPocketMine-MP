@@ -57,6 +57,8 @@ use function ord;
 use function random_bytes;
 use function spl_object_id;
 use function strlen;
+use function substr;
+use function unpack;
 use const FILTER_VALIDATE_IP;
 
 final class NetherNetInterface implements AdvancedNetworkInterface{
@@ -230,8 +232,45 @@ final class NetherNetInterface implements AdvancedNetworkInterface{
 			return false;
 		}
 
+		$type = ord($message[0]);
+		if($type === NetherNetIpc::T2M_PACKET){
+			/** @var array{1: int}|false $header */
+			$header = unpack("N", $message, 1);
+			if($header !== false){
+				$this->handlePacket($header[1], substr($message, 5));
+			}
+			return true;
+		}
+		if($type === NetherNetIpc::T2M_UNRELIABLE_PACKET){
+			/** @var array{1: int}|false $header */
+			$header = unpack("N", $message, 1);
+			if($header !== false){
+				$session = $this->sessions[$header[1]] ?? null;
+				if($session !== null && $this->unreliablePacketHandler !== null){
+					($this->unreliablePacketHandler)($session, substr($message, 5));
+				}
+			}
+			return true;
+		}
+		if($type === NetherNetIpc::T2M_RECEIPT){
+			/** @var array{id: int, receipt: int}|false $header */
+			$header = unpack("Nid/Nreceipt", $message, 1);
+			if($header !== false){
+				($this->sessions[$header["id"]] ?? null)?->handleAckReceipt($header["receipt"]);
+			}
+			return true;
+		}
+		if($type === NetherNetIpc::T2M_PING){
+			/** @var array{id: int, ping: int}|false $header */
+			$header = unpack("Nid/Nping", $message, 1);
+			if($header !== false){
+				($this->sessions[$header["id"]] ?? null)?->updatePing($header["ping"]);
+			}
+			return true;
+		}
+
 		$reader = new ByteBufferReader($message);
-		$type = ord($reader->readByteArray(1));
+		$reader->readByteArray(1);
 
 		if($type === NetherNetIpc::T2M_BANDWIDTH_STATS){ //not tied to a session
 			$bytesSentDiff = VarInt::readUnsignedLong($reader);
@@ -251,17 +290,6 @@ final class NetherNetInterface implements AdvancedNetworkInterface{
 				$this->openSession($id, $address, $port, $publicKeyDigest);
 				break;
 
-			case NetherNetIpc::T2M_PACKET:
-				$this->handlePacket($id, $reader->readByteArray($reader->getUnreadLength()));
-				break;
-
-			case NetherNetIpc::T2M_UNRELIABLE_PACKET:
-				$session = $this->sessions[$id] ?? null;
-				if($session !== null && $this->unreliablePacketHandler !== null){
-					($this->unreliablePacketHandler)($session, $reader->readByteArray($reader->getUnreadLength()));
-				}
-				break;
-
 			case NetherNetIpc::T2M_SESSION_CLOSE:
 				$reason = DisconnectReason::tryFrom(VarInt::readUnsignedInt($reader));
 				$session = $this->sessions[$id] ?? null;
@@ -269,14 +297,6 @@ final class NetherNetInterface implements AdvancedNetworkInterface{
 					unset($this->sessions[$id], $this->sessionIds[spl_object_id($session)]);
 					$session->onClientDisconnect(self::disconnectReason($reason));
 				}
-				break;
-
-			case NetherNetIpc::T2M_RECEIPT:
-				($this->sessions[$id] ?? null)?->handleAckReceipt(VarInt::readUnsignedInt($reader));
-				break;
-
-			case NetherNetIpc::T2M_PING:
-				($this->sessions[$id] ?? null)?->updatePing(VarInt::readUnsignedInt($reader));
 				break;
 
 			case NetherNetIpc::T2M_OFFER_ANSWER:

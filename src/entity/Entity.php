@@ -27,6 +27,7 @@ declare(strict_types=1);
 namespace pocketmine\entity;
 
 use pocketmine\block\Block;
+use pocketmine\block\RuntimeBlockStateRegistry;
 use pocketmine\block\Water;
 use pocketmine\entity\animation\Animation;
 use pocketmine\entity\animation\ItemAnimation;
@@ -67,6 +68,7 @@ use pocketmine\utils\Limits;
 use pocketmine\utils\Utils;
 use pocketmine\VersionInfo;
 use pocketmine\world\format\Chunk;
+use pocketmine\world\format\SubChunk;
 use pocketmine\world\Position;
 use pocketmine\world\sound\Sound;
 use pocketmine\world\World;
@@ -101,6 +103,12 @@ abstract class Entity{
 	public const TAG_ROTATION = "Rotation"; //TAG_List<TAG_Float>
 
 	private static int $entityCount = 1;
+
+	/**
+	 * Per-Entity-class cache of whether getBlocksIntersected() is overridden.
+	 * @phpstan-var array<class-string<self>, bool>
+	 */
+	private static array $overridesGetBlocksIntersected = [];
 
 	/**
 	 * Returns a new runtime entity ID for a new entity.
@@ -775,7 +783,7 @@ abstract class Entity{
 		$diffPosition = $this->location->distanceSquared($this->lastLocation);
 		$diffRotation = ($this->location->yaw - $this->lastLocation->yaw) ** 2 + ($this->location->pitch - $this->lastLocation->pitch) ** 2;
 
-		$diffMotion = $this->motion->subtractVector($this->lastMotion)->lengthSquared();
+		$diffMotion = $this->motion->distanceSquared($this->lastMotion);
 
 		$still = $this->motion->lengthSquared() === 0.0;
 		$wasStill = $this->lastMotion->lengthSquared() === 0.0;
@@ -1318,9 +1326,73 @@ abstract class Entity{
 			$this->blocksAround = [];
 
 			$inset = 0.001; //Offset against floating-point errors
-			foreach($this->getBlocksIntersected($inset) as $block){
-				if($block->hasEntityCollision()){
-					$this->blocksAround[] = $block;
+			$overrides = self::$overridesGetBlocksIntersected[static::class] ??= (new \ReflectionMethod(static::class, 'getBlocksIntersected'))->getDeclaringClass()->getName() !== self::class;
+			if($overrides){
+				foreach($this->getBlocksIntersected($inset) as $block){
+					if($block->hasEntityCollision()){
+						$this->blocksAround[] = $block;
+					}
+				}
+			}else{
+				$minX = (int) floor($this->boundingBox->minX + $inset);
+				$minY = (int) floor($this->boundingBox->minY + $inset);
+				$minZ = (int) floor($this->boundingBox->minZ + $inset);
+				$maxX = (int) floor($this->boundingBox->maxX - $inset);
+				$maxY = (int) floor($this->boundingBox->maxY - $inset);
+				$maxZ = (int) floor($this->boundingBox->maxZ - $inset);
+
+				$world = $this->getWorld();
+				$minWorldY = $world->getMinY();
+				$maxWorldY = $world->getMaxY();
+				if($minY < $minWorldY){
+					$minY = $minWorldY;
+				}
+				if($maxY >= $maxWorldY){
+					$maxY = $maxWorldY - 1;
+				}
+				if($minY <= $maxY){
+					$mayHaveEntityCollision = RuntimeBlockStateRegistry::getInstance()->mayHaveEntityCollision;
+					$lastChunkX = null;
+					$lastChunkZ = null;
+					$chunk = null;
+
+					for($z = $minZ; $z <= $maxZ; ++$z){
+						$chunkZ = $z >> Chunk::COORD_BIT_SIZE;
+						$lz = $z & SubChunk::COORD_MASK;
+						for($x = $minX; $x <= $maxX; ++$x){
+							$chunkX = $x >> Chunk::COORD_BIT_SIZE;
+							if($chunkX !== $lastChunkX || $chunkZ !== $lastChunkZ){
+								$chunk = $world->getChunk($chunkX, $chunkZ);
+								$lastChunkX = $chunkX;
+								$lastChunkZ = $chunkZ;
+							}
+							if($chunk === null){
+								continue;
+							}
+							$lx = $x & SubChunk::COORD_MASK;
+							$lastSubY = null;
+							$subChunk = null;
+							for($y = $minY; $y <= $maxY; ++$y){
+								$subY = $y >> SubChunk::COORD_BIT_SIZE;
+								if($subY !== $lastSubY){
+									$subChunk = $chunk->getSubChunk($subY);
+									$lastSubY = $subY;
+									if($subChunk->isEmptyFast() && !isset($mayHaveEntityCollision[$subChunk->getEmptyBlockId()])){
+										$y = (($subY + 1) << SubChunk::COORD_BIT_SIZE) - 1;
+										continue;
+									}
+								}
+								/** @var SubChunk $subChunk */
+								$stateId = $subChunk->getBlockStateId($lx, $y & SubChunk::COORD_MASK, $lz);
+								if(isset($mayHaveEntityCollision[$stateId])){
+									$block = $world->getBlockAt($x, $y, $z);
+									if($block->hasEntityCollision()){
+										$this->blocksAround[] = $block;
+									}
+								}
+							}
+						}
+					}
 				}
 			}
 		}
