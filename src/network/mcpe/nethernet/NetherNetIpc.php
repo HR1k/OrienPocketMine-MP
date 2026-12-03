@@ -27,6 +27,7 @@ use pmmp\encoding\ByteBufferWriter;
 use pmmp\encoding\VarInt;
 use pocketmine\nethernet\protocol\Reliability;
 use function chr;
+use function pack;
 use function strlen;
 
 /**
@@ -80,12 +81,7 @@ final class NetherNetIpc{
 	}
 
 	public static function packet(int $sessionId, string $payload, Reliability $reliability) : string{
-		$out = new ByteBufferWriter();
-		$out->writeByteArray(chr($reliability === Reliability::RELIABLE ? self::T2M_PACKET : self::T2M_UNRELIABLE_PACKET));
-		VarInt::writeUnsignedInt($out, $sessionId);
-		$out->writeByteArray($payload);
-
-		return $out->getData();
+		return pack("CN", $reliability === Reliability::RELIABLE ? self::T2M_PACKET : self::T2M_UNRELIABLE_PACKET, $sessionId) . $payload;
 	}
 
 	public static function sessionClose(int $sessionId, int $reason) : string{
@@ -98,12 +94,7 @@ final class NetherNetIpc{
 	}
 
 	public static function receipt(int $sessionId, int $receiptId) : string{
-		$out = new ByteBufferWriter();
-		$out->writeByteArray(chr(self::T2M_RECEIPT));
-		VarInt::writeUnsignedInt($out, $sessionId);
-		VarInt::writeUnsignedInt($out, $receiptId);
-
-		return $out->getData();
+		return pack("CNN", self::T2M_RECEIPT, $sessionId, $receiptId);
 	}
 
 	public static function bandwidthStats(int $bytesSentDiff, int $bytesReceivedDiff) : string{
@@ -116,12 +107,7 @@ final class NetherNetIpc{
 	}
 
 	public static function ping(int $sessionId, int $pingMS) : string{
-		$out = new ByteBufferWriter();
-		$out->writeByteArray(chr(self::T2M_PING));
-		VarInt::writeUnsignedInt($out, $sessionId);
-		VarInt::writeUnsignedInt($out, $pingMS);
-
-		return $out->getData();
+		return pack("CNN", self::T2M_PING, $sessionId, $pingMS);
 	}
 
 	public static function offerAnswer(int $requestId, string $answerSdp) : string{
@@ -144,14 +130,8 @@ final class NetherNetIpc{
 	}
 
 	public static function send(int $sessionId, string $payload, ?int $receiptId, Reliability $reliability) : string{
-		$out = new ByteBufferWriter();
-		$out->writeByteArray(chr($reliability === Reliability::RELIABLE ? self::M2T_SEND : self::M2T_SEND_UNRELIABLE));
-		VarInt::writeUnsignedInt($out, $sessionId);
 		// 0 represents no receipt requested; valid receipt IDs are incremented by 1
-		VarInt::writeUnsignedInt($out, $receiptId === null ? 0 : $receiptId + 1);
-		$out->writeByteArray($payload);
-
-		return $out->getData();
+		return pack("CNN", $reliability === Reliability::RELIABLE ? self::M2T_SEND : self::M2T_SEND_UNRELIABLE, $sessionId, $receiptId === null ? 0 : $receiptId + 1) . $payload;
 	}
 
 	public static function closeSession(int $sessionId) : string{
