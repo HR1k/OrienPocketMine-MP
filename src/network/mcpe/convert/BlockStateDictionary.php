@@ -32,6 +32,7 @@ use pocketmine\network\mcpe\protocol\serializer\NetworkNbtSerializer;
 use pocketmine\utils\Utils;
 use pocketmine\world\format\io\GlobalBlockStateHandlers;
 use function array_diff_key;
+use function array_fill;
 use function array_filter;
 use function array_key_first;
 use function array_map;
@@ -42,17 +43,58 @@ use function is_array;
 use function is_int;
 use function is_string;
 use function json_decode;
+use function pack;
+use function strlen;
+use function unpack;
 use const JSON_THROW_ON_ERROR;
 
 /**
  * Handles translation of network block runtime IDs into blockstate data, and vice versa
  */
 final class BlockStateDictionary{
+	private const MISSING_STATE_ID = 0xffffffff;
+
 	/**
-	 * @var int[][]|int[]
-	 * @phpstan-var array<string, array<string, int>|int>
+	 * Shared across all protocol dictionaries: stateName => [rawStateProperties => canonicalId]
+	 * @phpstan-var array<string, array<string, int>>
 	 */
-	private array $stateDataToStateIdLookup = [];
+	private static array $canonicalStateLookup = [];
+	private static int $nextCanonicalId = 0;
+
+	/**
+	 * @var string[]|null
+	 * @phpstan-var array<string, string>|null
+	 */
+	private static ?array $uniqueNames = null;
+
+	/**
+	 * Fast path for blocks with a single state in this dictionary.
+	 * @phpstan-var array<string, int>
+	 */
+	private array $statelessStateIdLookup = [];
+
+	/**
+	 * Set of stateful block names present in this dictionary.
+	 * @phpstan-var array<string, true>
+	 */
+	private array $statefulBlockNames = [];
+
+	/**
+	 * Aliases for legacy skull blocks missing from older palettes.
+	 * @phpstan-var array<string, string>
+	 */
+	private array $nameAliases = [];
+
+	/**
+	 * Packed uint32 LE array indexed by canonicalId => networkRuntimeId (0xffffffff = absent).
+	 */
+	private string $canonicalIdTable = "";
+	private int $canonicalIdTableLen = 0;
+
+	/**
+	 * @phpstan-var \WeakMap<BlockStateData, int|false>
+	 */
+	private \WeakMap $stateDataLookupCache;
 
 	/**
 	 * @var int[][]|null
@@ -71,31 +113,54 @@ final class BlockStateDictionary{
 		private array $states,
 		private array $addedPropertyDefaults = []
 	){
+		$this->stateDataLookupCache = new \WeakMap();
+
 		$table = [];
 		foreach($this->states as $stateId => $stateNbt){
 			$table[$stateNbt->getStateName()][$stateNbt->getRawStateProperties()] = $stateId;
 		}
 
-		//setup fast path for stateless blocks
+		/** @phpstan-var array<int, int> $canonicalToRuntime */
+		$canonicalToRuntime = [];
+		$maxCanonicalId = -1;
+
+		//setup fast path for stateless blocks and compact canonical index for stateful blocks
 		foreach(Utils::stringifyKeys($table) as $name => $stateIds){
 			if(count($stateIds) === 1){
-				$this->stateDataToStateIdLookup[$name] = $stateIds[array_key_first($stateIds)];
+				$this->statelessStateIdLookup[$name] = $stateIds[array_key_first($stateIds)];
 			}else{
-				$this->stateDataToStateIdLookup[$name] = $stateIds;
+				$this->statefulBlockNames[$name] = true;
+				foreach(Utils::stringifyKeys($stateIds) as $rawProps => $stateId){
+					$canonicalId = self::$canonicalStateLookup[$name][$rawProps] ??= self::$nextCanonicalId++;
+					$canonicalToRuntime[$canonicalId] = $stateId;
+					if($canonicalId > $maxCanonicalId){
+						$maxCanonicalId = $canonicalId;
+					}
+				}
 			}
 		}
 
-		$standardSkull = $this->stateDataToStateIdLookup[BlockTypeNames::SKELETON_SKULL];
-		foreach([
-			BlockTypeNames::WITHER_SKELETON_SKULL,
-			BlockTypeNames::ZOMBIE_HEAD,
-			BlockTypeNames::PLAYER_HEAD,
-			BlockTypeNames::CREEPER_HEAD,
-			BlockTypeNames::DRAGON_HEAD,
-			BlockTypeNames::PIGLIN_HEAD
-		] as $skull){
-			if(!isset($this->stateDataToStateIdLookup[$skull])){
-				$this->stateDataToStateIdLookup[$skull] = $standardSkull;
+		if($maxCanonicalId >= 0){
+			$packed = array_fill(0, $maxCanonicalId + 1, self::MISSING_STATE_ID);
+			foreach($canonicalToRuntime as $canonicalId => $runtimeId){
+				$packed[$canonicalId] = $runtimeId;
+			}
+			$this->canonicalIdTable = pack("V*", ...$packed);
+			$this->canonicalIdTableLen = strlen($this->canonicalIdTable);
+		}
+
+		if(isset($this->statelessStateIdLookup[BlockTypeNames::SKELETON_SKULL]) || isset($this->statefulBlockNames[BlockTypeNames::SKELETON_SKULL])){
+			foreach([
+				BlockTypeNames::WITHER_SKELETON_SKULL,
+				BlockTypeNames::ZOMBIE_HEAD,
+				BlockTypeNames::PLAYER_HEAD,
+				BlockTypeNames::CREEPER_HEAD,
+				BlockTypeNames::DRAGON_HEAD,
+				BlockTypeNames::PIGLIN_HEAD
+			] as $skull){
+				if(!isset($this->statelessStateIdLookup[$skull]) && !isset($this->statefulBlockNames[$skull])){
+					$this->nameAliases[$skull] = BlockTypeNames::SKELETON_SKULL;
+				}
 			}
 		}
 	}
@@ -135,23 +200,57 @@ final class BlockStateDictionary{
 		return ($this->states[$networkRuntimeId] ?? null)?->generateCurrentStateData();
 	}
 
+	private function lookupCanonicalStateId(int $canonicalId) : ?int{
+		$offset = $canonicalId * 4;
+		if($offset >= $this->canonicalIdTableLen){
+			return null;
+		}
+		/** @var array{1: int}|false $unpacked */
+		$unpacked = unpack("V", $this->canonicalIdTable, $offset);
+		if($unpacked === false || $unpacked[1] === self::MISSING_STATE_ID){
+			return null;
+		}
+		return $unpacked[1];
+	}
+
 	/**
 	 * Searches for the appropriate state ID which matches the given blockstate NBT.
 	 * Returns null if there were no matches.
 	 */
 	public function lookupStateIdFromData(BlockStateData $data) : ?int{
-		$name = $data->getName();
-
-		$lookup = $this->stateDataToStateIdLookup[$name] ?? null;
-		$result = match(true){
-			$lookup === null => null,
-			is_int($lookup) => $lookup,
-			is_array($lookup) => $lookup[BlockStateDictionaryEntry::encodeStateProperties($data->getStates())] ?? null
-		};
-		if($result === null && is_array($lookup) && isset($this->addedPropertyDefaults[$name])){
-			//this palette predates some properties of the block (e.g. stair corners), so look for the state with their defaults
-			$result = $lookup[BlockStateDictionaryEntry::encodeStateProperties(array_merge($data->getStates(), $this->addedPropertyDefaults[$name]))] ?? null;
+		if(isset($this->stateDataLookupCache[$data])){
+			$cached = $this->stateDataLookupCache[$data];
+			return $cached === false ? null : $cached;
 		}
+
+		$rawName = $data->getName();
+		$name = $this->nameAliases[$rawName] ?? $rawName;
+
+		if(isset($this->statelessStateIdLookup[$name])){
+			$result = $this->statelessStateIdLookup[$name];
+			$this->stateDataLookupCache[$data] = $result;
+			return $result;
+		}
+
+		$result = null;
+		if(isset($this->statefulBlockNames[$name])){
+			$canonicalMap = self::$canonicalStateLookup[$name] ?? null;
+			if($canonicalMap !== null){
+				$canonicalId = $canonicalMap[BlockStateDictionaryEntry::encodeStateProperties($data->getStates())] ?? null;
+				if($canonicalId !== null){
+					$result = $this->lookupCanonicalStateId($canonicalId);
+				}
+				if($result === null && isset($this->addedPropertyDefaults[$rawName])){
+					//this palette predates some properties of the block (e.g. stair corners), so look for the state with their defaults
+					$canonicalId = $canonicalMap[BlockStateDictionaryEntry::encodeStateProperties(array_merge($data->getStates(), $this->addedPropertyDefaults[$rawName]))] ?? null;
+					if($canonicalId !== null){
+						$result = $this->lookupCanonicalStateId($canonicalId);
+					}
+				}
+			}
+		}
+
+		$this->stateDataLookupCache[$data] = $result ?? false;
 		return $result;
 	}
 
@@ -206,13 +305,14 @@ final class BlockStateDictionary{
 		$entries = [];
 		$addedPropertyDefaults = [];
 
-		$uniqueNames = [];
-
-		//this hack allows the internal cache index to use interned strings which are already available in the
-		//core code anyway, saving around 40 KB of memory
-		foreach((new \ReflectionClass(BlockTypeNames::class))->getConstants() as $value){
-			if(is_string($value)){
-				$uniqueNames[$value] = $value;
+		if(self::$uniqueNames === null){
+			self::$uniqueNames = [];
+			//this hack allows the internal cache index to use interned strings which are already available in the
+			//core code anyway, saving around 40 KB of memory
+			foreach((new \ReflectionClass(BlockTypeNames::class))->getConstants() as $value){
+				if(is_string($value)){
+					self::$uniqueNames[$value] = $value;
+				}
 			}
 		}
 
@@ -225,9 +325,9 @@ final class BlockStateDictionary{
 				throw new \InvalidArgumentException("Invalid metaMap offset $i, expected int, got " . get_debug_type($meta));
 			}
 			$newState = $upgrader->upgrade($state);
-			$uniqueName = $uniqueNames[$newState->getName()] ??= $newState->getName();
-			$changed = !$newState->equals($state);
-			$entries[$i] = new BlockStateDictionaryEntry($uniqueName, $newState->getStates(), $meta, $changed ? $state : null);
+			$uniqueName = self::$uniqueNames[$newState->getName()] ??= $newState->getName();
+			$changed = $newState !== $state && !$newState->equals($state);
+			$entries[$i] = BlockStateDictionaryEntry::intern($uniqueName, $newState->getStates(), $meta, $changed ? $state : null);
 
 			//properties added by the upgrader with the same value in every state of the block are defaults
 			$added = $changed ? array_diff_key($newState->getStates(), $state->getStates()) : [];

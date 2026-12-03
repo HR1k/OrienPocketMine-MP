@@ -45,6 +45,20 @@ final class BlockStateUpgrader{
 	 */
 	private array $upgradeSchemas = [];
 
+	/**
+	 * Flat ordered list of [schema, maxApplicableVersion] built lazily from $upgradeSchemas.
+	 * @phpstan-var list<array{BlockStateUpgradeSchema, int}>
+	 */
+	private array $flatSchemas = [];
+
+	/**
+	 * Maps block name => list of indices into $flatSchemas that reference that block name.
+	 * @phpstan-var array<string, list<int>>
+	 */
+	private array $schemasByBlockName = [];
+
+	private bool $schemaIndexDirty = true;
+
 	private int $outputVersion = 0;
 
 	/**
@@ -71,12 +85,14 @@ final class BlockStateUpgrader{
 		ksort($this->upgradeSchemas[$versionId], SORT_NUMERIC);
 
 		$this->outputVersion = max($this->outputVersion, $schema->getVersionId());
+		$this->schemaIndexDirty = true;
 	}
 
-	public function upgrade(BlockStateData $blockStateData) : BlockStateData{
-		$version = $blockStateData->getVersion();
-		$name = $blockStateData->getName();
-		$states = $blockStateData->getStates();
+	private function rebuildSchemaIndex() : void{
+		$this->flatSchemas = [];
+		$this->schemasByBlockName = [];
+
+		$flatIndex = 0;
 		foreach($this->upgradeSchemas as $resultVersion => $schemaList){
 			/*
 			 * Sometimes Mojang made changes without bumping the version ID.
@@ -88,13 +104,84 @@ final class BlockStateUpgrader{
 			 * TODO: this causes issues when testing isolated schemas since there will only be one schema for a version.
 			 * The second check should be disabled for that case.
 			 */
-			if($version > $resultVersion || (count($schemaList) === 1 && $version === $resultVersion)){
-				continue;
-			}
-
+			$maxApplicableVersion = count($schemaList) === 1 ? $resultVersion - 1 : $resultVersion;
 			foreach($schemaList as $schema){
-				[$name, $states] = $this->applySchema($schema, $name, $states);
+				$this->flatSchemas[$flatIndex] = [$schema, $maxApplicableVersion];
+
+				/** @phpstan-var array<string, true> $affected */
+				$affected = [];
+				foreach(Utils::stringifyKeys($schema->remappedStates) as $oldName => $_){
+					$affected[$oldName] = true;
+				}
+				foreach(Utils::stringifyKeys($schema->renamedIds) as $oldName => $_){
+					$affected[$oldName] = true;
+				}
+				foreach(Utils::stringifyKeys($schema->flattenedProperties) as $oldName => $_){
+					$affected[$oldName] = true;
+				}
+				foreach(Utils::stringifyKeys($schema->addedProperties) as $oldName => $_){
+					$affected[$oldName] = true;
+				}
+				foreach(Utils::stringifyKeys($schema->removedProperties) as $oldName => $_){
+					$affected[$oldName] = true;
+				}
+				foreach(Utils::stringifyKeys($schema->renamedProperties) as $oldName => $_){
+					$affected[$oldName] = true;
+				}
+				foreach(Utils::stringifyKeys($schema->remappedPropertyValues) as $oldName => $_){
+					$affected[$oldName] = true;
+				}
+				foreach(Utils::stringifyKeys($affected) as $blockName => $_){
+					$this->schemasByBlockName[$blockName][] = $flatIndex;
+				}
+				$flatIndex++;
 			}
+		}
+
+		$this->schemaIndexDirty = false;
+	}
+
+	public function upgrade(BlockStateData $blockStateData) : BlockStateData{
+		if($this->schemaIndexDirty){
+			$this->rebuildSchemaIndex();
+		}
+
+		$version = $blockStateData->getVersion();
+		$name = $blockStateData->getName();
+		$states = $blockStateData->getStates();
+
+		$modified = false;
+		$minIdx = -1;
+		while(($indices = $this->schemasByBlockName[$name] ?? null) !== null){
+			$renamed = false;
+			foreach($indices as $idx){
+				if($idx <= $minIdx){
+					continue;
+				}
+				[$schema, $maxVersion] = $this->flatSchemas[$idx];
+				if($version > $maxVersion){
+					continue;
+				}
+				$minIdx = $idx;
+				$prevName = $name;
+				$prevStates = $states;
+				[$name, $states] = $this->applySchema($schema, $name, $states);
+				if($name !== $prevName){
+					$modified = true;
+					$renamed = true;
+					break;
+				}
+				if($states !== $prevStates){
+					$modified = true;
+				}
+			}
+			if(!$renamed){
+				break;
+			}
+		}
+
+		if(!$modified && $version === $this->outputVersion){
+			return $blockStateData;
 		}
 
 		return new BlockStateData($name, $states, $this->outputVersion);
