@@ -81,44 +81,53 @@ class TypeConverter{
 
 	private const RECIPE_INPUT_WILDCARD_META = 0x7fff;
 
-	private BlockItemIdMap $blockItemIdMap;
-	private BlockTranslator $blockTranslator;
-	private ItemTranslator $itemTranslator;
-	private ItemTypeDictionary $itemTypeDictionary;
-	private ItemIdMetaDowngrader $itemDataDowngrader;
-	private int $shieldRuntimeId;
+	private static ?LegacySkinAdapter $defaultSkinAdapter = null;
+
+	private ?BlockItemIdMap $blockItemIdMap = null;
+	private ?BlockTranslator $blockTranslator = null;
+	private ?ItemTranslator $itemTranslator = null;
+	private ?ItemTypeDictionary $itemTypeDictionary = null;
+	private ?ItemIdMetaDowngrader $itemDataDowngrader = null;
+	private ?int $shieldRuntimeId = null;
 
 	private SkinAdapter $skinAdapter;
 
 	public function __construct(int $protocolId){
 		$this->__protocolConstruct($protocolId);
 
-		//TODO: inject stuff via constructor
-		$this->blockItemIdMap = BlockItemIdMap::getInstance();
-
-		$this->blockTranslator = BlockTranslator::loadFromProtocolId($protocolId);
-
-		$this->itemTypeDictionary = ItemTypeDictionaryFromDataHelper::loadFromProtocolId($protocolId);
-		$this->itemDataDowngrader = new ItemIdMetaDowngrader($this->itemTypeDictionary, ItemTranslator::getItemSchemaId($protocolId));
-		$this->shieldRuntimeId = $this->itemTypeDictionary->fromStringId(ItemTypeNames::SHIELD);
-
-		$this->itemTranslator = new ItemTranslator(
-			$this->itemTypeDictionary,
-			$this->blockTranslator->getBlockStateDictionary(),
-			GlobalItemDataHandlers::getSerializer(),
-			GlobalItemDataHandlers::getDeserializer(),
-			$this->blockItemIdMap,
-			$this->itemDataDowngrader
-		);
-
-		$this->skinAdapter = new LegacySkinAdapter();
+		$this->skinAdapter = self::$defaultSkinAdapter ??= new LegacySkinAdapter();
 	}
 
-	public function getBlockTranslator() : BlockTranslator{ return $this->blockTranslator; }
+	private function getBlockItemIdMap() : BlockItemIdMap{
+		return $this->blockItemIdMap ??= BlockItemIdMap::getInstance();
+	}
 
-	public function getItemTypeDictionary() : ItemTypeDictionary{ return $this->itemTypeDictionary; }
+	private function getItemDataDowngrader() : ItemIdMetaDowngrader{
+		return $this->itemDataDowngrader ??= new ItemIdMetaDowngrader($this->getItemTypeDictionary(), ItemTranslator::getItemSchemaId($this->protocolId));
+	}
 
-	public function getItemTranslator() : ItemTranslator{ return $this->itemTranslator; }
+	private function getShieldRuntimeId() : int{
+		return $this->shieldRuntimeId ??= $this->getItemTypeDictionary()->fromStringId(ItemTypeNames::SHIELD);
+	}
+
+	public function getBlockTranslator() : BlockTranslator{
+		return $this->blockTranslator ??= BlockTranslator::loadFromProtocolId($this->protocolId);
+	}
+
+	public function getItemTypeDictionary() : ItemTypeDictionary{
+		return $this->itemTypeDictionary ??= ItemTypeDictionaryFromDataHelper::loadFromProtocolId($this->protocolId);
+	}
+
+	public function getItemTranslator() : ItemTranslator{
+		return $this->itemTranslator ??= new ItemTranslator(
+			$this->getItemTypeDictionary(),
+			$this->getBlockTranslator()->getBlockStateDictionary(),
+			GlobalItemDataHandlers::getSerializer(),
+			GlobalItemDataHandlers::getDeserializer(),
+			$this->getBlockItemIdMap(),
+			$this->getItemDataDowngrader()
+		);
+	}
 
 	public function getSkinAdapter() : SkinAdapter{ return $this->skinAdapter; }
 
@@ -158,23 +167,23 @@ class TypeConverter{
 		}
 		if($ingredient instanceof MetaWildcardRecipeIngredient){
 			$oldStringId = $ingredient->getItemId();
-			[$stringId, $meta] = $this->itemDataDowngrader->downgrade($oldStringId, 0);
+			[$stringId, $meta] = $this->getItemDataDowngrader()->downgrade($oldStringId, 0);
 
 			$meta = $meta === 0 && $stringId === $oldStringId ? self::RECIPE_INPUT_WILDCARD_META : $meta; // downgrader returns the same meta
 			$descriptor = $this->protocolId >= ProtocolInfo::PROTOCOL_1_26_40 ?
 				new StringIdMetaItemDescriptor($stringId, $meta) :
-				new IntIdMetaItemDescriptor($this->itemTypeDictionary->fromStringId($stringId), $meta);
+				new IntIdMetaItemDescriptor($this->getItemTypeDictionary()->fromStringId($stringId), $meta);
 		}elseif($ingredient instanceof ExactRecipeIngredient){
 			$item = $ingredient->getItem();
-			[$id, $meta, $blockRuntimeId] = $this->itemTranslator->toNetworkId($item);
+			[$id, $meta, $blockRuntimeId] = $this->getItemTranslator()->toNetworkId($item);
 			if($blockRuntimeId !== null){
-				$meta = $this->blockTranslator->getBlockStateDictionary()->getMetaFromStateId($blockRuntimeId);
+				$meta = $this->getBlockTranslator()->getBlockStateDictionary()->getMetaFromStateId($blockRuntimeId);
 				if($meta === null){
 					throw new AssumptionFailedError("Every block state should have an associated meta value");
 				}
 			}
 			$descriptor = $this->protocolId >= ProtocolInfo::PROTOCOL_1_26_40 ?
-				new StringIdMetaItemDescriptor($this->itemTypeDictionary->fromIntId($id), $meta) :
+				new StringIdMetaItemDescriptor($this->getItemTypeDictionary()->fromIntId($id), $meta) :
 				new IntIdMetaItemDescriptor($id, $meta);
 		}elseif($ingredient instanceof TagWildcardRecipeIngredient){
 			$descriptor = new TagItemDescriptor($ingredient->getTagName());
@@ -195,8 +204,9 @@ class TypeConverter{
 			return new TagWildcardRecipeIngredient($descriptor->getTag());
 		}
 
+		$itemTypeDictionary = $this->getItemTypeDictionary();
 		if($descriptor instanceof IntIdMetaItemDescriptor){
-			$stringId = $this->itemTypeDictionary->fromIntId($descriptor->getId());
+			$stringId = $itemTypeDictionary->fromIntId($descriptor->getId());
 			$meta = $descriptor->getMeta();
 		}elseif($descriptor instanceof StringIdMetaItemDescriptor){
 			$stringId = $descriptor->getId();
@@ -210,14 +220,14 @@ class TypeConverter{
 		}
 
 		$blockRuntimeId = null;
-		if(($blockId = $this->blockItemIdMap->lookupBlockId($stringId)) !== null){
-			$blockRuntimeId = $this->blockTranslator->getBlockStateDictionary()->lookupStateIdFromIdMeta($blockId, $meta);
+		if(($blockId = $this->getBlockItemIdMap()->lookupBlockId($stringId)) !== null){
+			$blockRuntimeId = $this->getBlockTranslator()->getBlockStateDictionary()->lookupStateIdFromIdMeta($blockId, $meta);
 			if($blockRuntimeId !== null){
 				$meta = 0;
 			}
 		}
-		$result = $this->itemTranslator->fromNetworkId(
-			$this->itemTypeDictionary->fromStringId($stringId),
+		$result = $this->getItemTranslator()->fromNetworkId(
+			$itemTypeDictionary->fromStringId($stringId),
 			$meta,
 			$blockRuntimeId ?? ItemTranslator::NO_BLOCK_RUNTIME_ID
 		);
@@ -313,11 +323,12 @@ class TypeConverter{
 			$nbt = $this->cleanupUnnecessaryItemNBT($nbt);
 		}
 
-		$idMeta = $this->itemTranslator->toNetworkIdQuiet($itemStack);
+		$itemTranslator = $this->getItemTranslator();
+		$idMeta = $itemTranslator->toNetworkIdQuiet($itemStack);
 		if($idMeta === null){
 			//Display unmapped items as INFO_UPDATE, but stick something in their NBT to make sure they don't stack with
 			//other unmapped items.
-			[$id, $meta, $blockRuntimeId] = $this->itemTranslator->toNetworkId(VanillaBlocks::INFO_UPDATE()->asItem());
+			[$id, $meta, $blockRuntimeId] = $itemTranslator->toNetworkId(VanillaBlocks::INFO_UPDATE()->asItem());
 			if($nbt === null){
 				$nbt = new CompoundTag();
 			}
@@ -326,7 +337,7 @@ class TypeConverter{
 			[$id, $meta, $blockRuntimeId] = $idMeta;
 		}
 
-		$extraData = $id === $this->shieldRuntimeId ?
+		$extraData = $id === $this->getShieldRuntimeId() ?
 			new ItemStackExtraDataShield($nbt, canPlaceOn: [], canDestroy: [], blockingTick: 0) :
 			new ItemStackExtraData($nbt, canPlaceOn: [], canDestroy: []);
 
@@ -358,7 +369,7 @@ class TypeConverter{
 
 		$compound = $extraData->getNbt();
 
-		$itemResult = $this->itemTranslator->fromNetworkId($itemStack->getId(), $itemStack->getMeta(), $itemStack->getBlockRuntimeId());
+		$itemResult = $this->getItemTranslator()->fromNetworkId($itemStack->getId(), $itemStack->getMeta(), $itemStack->getBlockRuntimeId());
 
 		if($compound !== null){
 			$compound = clone $compound;
@@ -420,7 +431,7 @@ class TypeConverter{
 
 	public function deserializeItemStackExtraData(string $extraData, int $id) : ItemStackExtraData{
 		$extraDataDeserializer = new ByteBufferReader($extraData);
-		return $id === $this->shieldRuntimeId ?
+		return $id === $this->getShieldRuntimeId() ?
 			ItemStackExtraDataShield::read($extraDataDeserializer) :
 			ItemStackExtraData::read($extraDataDeserializer);
 	}

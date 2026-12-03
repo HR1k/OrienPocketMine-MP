@@ -87,6 +87,24 @@ final class ItemTypeDictionaryFromDataHelper{
 	 */
 	private static array $loaded = [];
 
+	/** @phpstan-var CacheableNbt<CompoundTag>|null */
+	private static ?CacheableNbt $emptyNbt = null;
+	private static ?LittleEndianNbtSerializer $nbtSerializer = null;
+
+	/** @phpstan-var array<string, string> */
+	private static array $uniqueNames = [];
+
+	/** @phpstan-var array<string, int> */
+	private static array $nameIds = [];
+	private static int $nextNameId = 0;
+
+	/** @phpstan-var array<string, array{int, CacheableNbt<CompoundTag>}> */
+	private static array $componentNbtPool = [];
+	private static int $nextComponentNbtId = 1;
+
+	/** @phpstan-var array<string, ItemTypeEntry> */
+	private static array $entryPool = [];
+
 	public static function loadFromProtocolId(int $protocolId) : ItemTypeDictionary{
 		return self::$loaded[self::PATHS[$protocolId]] ??= self::loadFromString(Filesystem::fileGetContents(str_replace(".json", self::PATHS[$protocolId] . ".json", BedrockDataFiles::REQUIRED_ITEM_LIST_JSON)));
 	}
@@ -97,15 +115,33 @@ final class ItemTypeDictionaryFromDataHelper{
 			throw new AssumptionFailedError("Invalid item list format");
 		}
 
-		$emptyNBT = new CacheableNbt(new CompoundTag());
-		$nbtSerializer = new LittleEndianNbtSerializer();
+		$emptyNBT = self::$emptyNbt ??= new CacheableNbt(new CompoundTag());
+		$nbtSerializer = self::$nbtSerializer ??= new LittleEndianNbtSerializer();
 
 		$params = [];
 		foreach(Utils::promoteKeys($table) as $name => $entry){
-			if(!is_array($entry) || !is_string($name) || !isset($entry["component_based"], $entry["runtime_id"]) || !is_bool($entry["component_based"]) || !is_int($entry["runtime_id"]) || !is_int($entry["version"] ?? 0) || !(is_string($componentNbt = $entry["component_nbt"] ?? null) || $componentNbt === null)){
+			if(!is_array($entry) || !is_string($name) || !isset($entry["component_based"], $entry["runtime_id"]) || !is_bool($entry["component_based"]) || !is_int($entry["runtime_id"]) || !is_int($version = $entry["version"] ?? 2) || !(is_string($componentNbt = $entry["component_nbt"] ?? null) || $componentNbt === null)){
 				throw new AssumptionFailedError("Invalid item list format");
 			}
-			$params[] = new ItemTypeEntry($name, $entry["runtime_id"], $entry["component_based"], $entry["version"] ?? 2, $componentNbt === null ? $emptyNBT : new CacheableNbt($nbtSerializer->read(ErrorToExceptionHandler::trapAndRemoveFalse(fn() => base64_decode($componentNbt, true)))->mustGetCompoundTag()));
+			$internedName = self::$uniqueNames[$name] ??= $name;
+			$nameId = self::$nameIds[$internedName] ??= self::$nextNameId++;
+			$runtimeId = $entry["runtime_id"];
+			$componentBased = $entry["component_based"];
+
+			if($componentNbt === null){
+				$nbtId = 0;
+				$nbt = $emptyNBT;
+			}else{
+				[$nbtId, $nbt] = self::$componentNbtPool[$componentNbt] ??= [
+					self::$nextComponentNbtId++,
+					new CacheableNbt(
+						$nbtSerializer->read(ErrorToExceptionHandler::trapAndRemoveFalse(fn() => base64_decode($componentNbt, true)))->mustGetCompoundTag()
+					)
+				];
+			}
+
+			$entryKey = "$nameId:$runtimeId:" . ($componentBased ? "1" : "0") . ":$version:$nbtId";
+			$params[] = self::$entryPool[$entryKey] ??= new ItemTypeEntry($internedName, $runtimeId, $componentBased, $version, $nbt);
 		}
 		return new ItemTypeDictionary($params);
 	}

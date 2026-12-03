@@ -40,7 +40,42 @@ final class BlockStateDictionaryEntry{
 	 */
 	private static array $uniqueRawStates = [];
 
+	/**
+	 * @phpstan-var array<string, int>
+	 */
+	private static array $rawStateIds = [];
+	private static int $nextRawStateId = 0;
+
+	/**
+	 * @var string[]
+	 * @phpstan-var array<string, string>
+	 */
+	private static array $uniqueStateNames = [];
+
+	/**
+	 * @phpstan-var array<string, int>
+	 */
+	private static array $stateNameIds = [];
+	private static int $nextStateNameId = 0;
+
+	/**
+	 * Interned entries without oldBlockStateData, keyed by bit-packed int (or string fallback for extreme IDs).
+	 * @phpstan-var array<int|string, self>
+	 */
+	private static array $internedEntries = [];
+
+	/**
+	 * Interned entries with oldBlockStateData, keyed by compact integer-ID tuple string.
+	 * @phpstan-var array<string, self>
+	 */
+	private static array $internedOldEntries = [];
+
+	private static ?LittleEndianNbtSerializer $nbtSerializer = null;
+
 	private string $rawStateProperties;
+	private ?string $oldStateName = null;
+	private ?string $oldRawStateProperties = null;
+	private ?int $oldVersion = null;
 
 	/**
 	 * @param Tag[] $stateProperties
@@ -50,10 +85,68 @@ final class BlockStateDictionaryEntry{
 		private string $stateName,
 		array $stateProperties,
 		private int $meta,
-		private ?BlockStateData $oldBlockStateData
+		?BlockStateData $oldBlockStateData
 	){
+		$this->stateName = self::$uniqueStateNames[$stateName] ??= $stateName;
 		$rawStateProperties = self::encodeStateProperties($stateProperties);
 		$this->rawStateProperties = self::$uniqueRawStates[$rawStateProperties] ??= $rawStateProperties;
+		if($oldBlockStateData !== null){
+			$oldName = $oldBlockStateData->getName();
+			$this->oldStateName = self::$uniqueStateNames[$oldName] ??= $oldName;
+			$oldRawStateProperties = self::encodeStateProperties($oldBlockStateData->getStates());
+			$this->oldRawStateProperties = self::$uniqueRawStates[$oldRawStateProperties] ??= $oldRawStateProperties;
+			$this->oldVersion = $oldBlockStateData->getVersion();
+		}
+	}
+
+	/**
+	 * @internal
+	 *
+	 * @param Tag[] $stateProperties
+	 * @phpstan-param array<string, Tag> $stateProperties
+	 */
+	public static function intern(string $stateName, array $stateProperties, int $meta, ?BlockStateData $oldBlockStateData) : self{
+		$stateName = self::$uniqueStateNames[$stateName] ??= $stateName;
+		$nameId = self::$stateNameIds[$stateName] ??= self::$nextStateNameId++;
+
+		$rawStateProperties = self::encodeStateProperties($stateProperties);
+		$rawStateProperties = self::$uniqueRawStates[$rawStateProperties] ??= $rawStateProperties;
+		$rawPropsId = self::$rawStateIds[$rawStateProperties] ??= self::$nextRawStateId++;
+
+		if($oldBlockStateData === null){
+			if($nameId < 0x100000 && $rawPropsId < 0x1000000 && $meta >= 0 && $meta < 0x10000){
+				$key = ($nameId << 40) | ($rawPropsId << 16) | $meta;
+			}else{
+				$key = "$nameId:$rawPropsId:$meta";
+			}
+			if(isset(self::$internedEntries[$key])){
+				return self::$internedEntries[$key];
+			}
+			$entry = new self($stateName, [], $meta, null);
+			$entry->rawStateProperties = $rawStateProperties;
+			return self::$internedEntries[$key] = $entry;
+		}
+
+		$oldName = $oldBlockStateData->getName();
+		$oldName = self::$uniqueStateNames[$oldName] ??= $oldName;
+		$oldNameId = self::$stateNameIds[$oldName] ??= self::$nextStateNameId++;
+
+		$oldRawStateProperties = self::encodeStateProperties($oldBlockStateData->getStates());
+		$oldRawStateProperties = self::$uniqueRawStates[$oldRawStateProperties] ??= $oldRawStateProperties;
+		$oldRawPropsId = self::$rawStateIds[$oldRawStateProperties] ??= self::$nextRawStateId++;
+
+		$oldVersion = $oldBlockStateData->getVersion();
+		$key = "$nameId:$rawPropsId:$meta:$oldNameId:$oldRawPropsId:$oldVersion";
+		if(isset(self::$internedOldEntries[$key])){
+			return self::$internedOldEntries[$key];
+		}
+
+		$entry = new self($stateName, [], $meta, null);
+		$entry->rawStateProperties = $rawStateProperties;
+		$entry->oldStateName = $oldName;
+		$entry->oldRawStateProperties = $oldRawStateProperties;
+		$entry->oldVersion = $oldVersion;
+		return self::$internedOldEntries[$key] = $entry;
 	}
 
 	public function getStateName() : string{ return $this->stateName; }
@@ -61,7 +154,14 @@ final class BlockStateDictionaryEntry{
 	public function getRawStateProperties() : string{ return $this->rawStateProperties; }
 
 	public function generateStateData() : BlockStateData{
-		return $this->oldBlockStateData ?? $this->generateCurrentStateData();
+		if($this->oldStateName !== null && $this->oldRawStateProperties !== null && $this->oldVersion !== null){
+			return new BlockStateData(
+				$this->oldStateName,
+				self::decodeStateProperties($this->oldRawStateProperties),
+				$this->oldVersion
+			);
+		}
+		return $this->generateCurrentStateData();
 	}
 
 	public function generateCurrentStateData() : BlockStateData{
@@ -81,7 +181,7 @@ final class BlockStateDictionaryEntry{
 		if($rawProperties === ""){
 			return [];
 		}
-		return (new LittleEndianNbtSerializer())->read($rawProperties)->mustGetCompoundTag()->getValue();
+		return (self::$nbtSerializer ??= new LittleEndianNbtSerializer())->read($rawProperties)->mustGetCompoundTag()->getValue();
 	}
 
 	/**
@@ -98,6 +198,6 @@ final class BlockStateDictionaryEntry{
 		foreach(Utils::stringifyKeys($properties) as $k => $v){
 			$tag->setTag($k, $v);
 		}
-		return (new LittleEndianNbtSerializer())->write(new TreeRoot($tag));
+		return (self::$nbtSerializer ??= new LittleEndianNbtSerializer())->write(new TreeRoot($tag));
 	}
 }
