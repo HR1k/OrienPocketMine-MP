@@ -36,23 +36,39 @@ use function str_repeat;
 use const JSON_THROW_ON_ERROR;
 
 class LegacySkinAdapter implements SkinAdapter{
+	private const DEFAULT_GEOMETRY_NAME = "geometry.humanoid.custom";
+	private const DEFAULT_RESOURCE_PATCH = '{"geometry":{"default":"geometry.humanoid.custom"}}';
+
+	private static ?SkinImage $emptyCapeImage = null;
+
+	/**
+	 * @phpstan-var \WeakMap<Skin, SkinData>|null
+	 */
+	private ?\WeakMap $skinDataCache = null;
 
 	public function toSkinData(Skin $skin) : SkinData{
+		$cache = $this->skinDataCache ??= new \WeakMap();
+		if(isset($cache[$skin])){
+			return $cache[$skin];
+		}
+
 		$capeData = $skin->getCapeData();
-		$capeImage = $capeData === "" ? new SkinImage(0, 0, "") : new SkinImage(32, 64, $capeData);
+		$capeImage = $capeData === "" ? (self::$emptyCapeImage ??= new SkinImage(0, 0, "")) : new SkinImage(32, 64, $capeData);
 		$geometryName = $skin->getGeometryName();
-		if($geometryName === ""){
-			$geometryName = "geometry.humanoid.custom";
+		if($geometryName === "" || $geometryName === self::DEFAULT_GEOMETRY_NAME){
+			$resourcePatch = self::DEFAULT_RESOURCE_PATCH;
+		}else{
+			$resourcePatch = json_encode(["geometry" => ["default" => $geometryName]], JSON_THROW_ON_ERROR);
 		}
 		$geometryData = $skin->getGeometryData();
 		if($geometryData === ""){
 			//the client drops the connection if it receives an empty geometry string
 			$geometryData = SkinData::GEOMETRY_DATA_NONE;
 		}
-		return new SkinData(
+		return $cache[$skin] = new SkinData(
 			$skin->getSkinId(),
 			"", //TODO: playfab ID (only sent as part of the skin to protocols <= 1.26.50)
-			json_encode(["geometry" => ["default" => $geometryName]], JSON_THROW_ON_ERROR),
+			$resourcePatch,
 			SkinImage::fromLegacy($skin->getSkinData()),
 			[],
 			$capeImage,

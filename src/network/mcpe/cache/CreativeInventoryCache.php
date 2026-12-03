@@ -29,6 +29,7 @@ use pocketmine\lang\Translatable;
 use pocketmine\network\mcpe\convert\TypeConverter;
 use pocketmine\network\mcpe\NetworkSession;
 use pocketmine\network\mcpe\protocol\CreativeContentPacket;
+use pocketmine\network\mcpe\protocol\ProtocolInfo;
 use pocketmine\network\mcpe\protocol\types\inventory\CreativeGroupEntry;
 use pocketmine\network\mcpe\protocol\types\inventory\CreativeItemEntry;
 use pocketmine\network\mcpe\protocol\types\inventory\ItemStack;
@@ -46,15 +47,30 @@ final class CreativeInventoryCache{
 	 */
 	private array $caches = [];
 
+	/**
+	 * @var true[]
+	 * @phpstan-var array<int, true>
+	 */
+	private array $registeredCallbacks = [];
+
+	/**
+	 * Cached network ItemStacks for creative group icons, indexed by [inventoryId][converterId][groupIndex].
+	 * @phpstan-var array<int, array<int, array<int, ItemStack>>>
+	 */
+	private array $groupIconCaches = [];
+
 	private function getCacheEntry(CreativeInventory $inventory) : CreativeInventoryCacheEntry{
 		$id = spl_object_id($inventory);
 		if(!isset($this->caches[$id])){
-			$inventory->getDestructorCallbacks()->add(function() use ($id) : void{
-				unset($this->caches[$id]);
-			});
-			$inventory->getContentChangedCallbacks()->add(function() use ($id) : void{
-				unset($this->caches[$id]);
-			});
+			if(!isset($this->registeredCallbacks[$id])){
+				$this->registeredCallbacks[$id] = true;
+				$inventory->getDestructorCallbacks()->add(function() use ($id) : void{
+					unset($this->caches[$id], $this->groupIconCaches[$id], $this->registeredCallbacks[$id]);
+				});
+				$inventory->getContentChangedCallbacks()->add(function() use ($id) : void{
+					unset($this->caches[$id], $this->groupIconCaches[$id]);
+				});
+			}
 			$this->caches[$id] = $this->buildCacheEntry($inventory);
 		}
 		return $this->caches[$id];
@@ -107,10 +123,32 @@ final class CreativeInventoryCache{
 
 	public function buildPacket(CreativeInventory $inventory, NetworkSession $session) : CreativeContentPacket{
 		$player = $session->getPlayer() ?? throw new \LogicException("Cannot prepare creative data for a session without a player");
+		$cachedEntry = $this->getCacheEntry($inventory);
+		if($this->getProtocolId() < ProtocolInfo::PROTOCOL_1_21_60){
+			return CreativeContentPacket::create([], $cachedEntry->items);
+		}
+
 		$language = $player->getLanguage();
 		$forceLanguage = $player->getServer()->isLanguageForced();
 		$typeConverter = $session->getTypeConverter();
-		$cachedEntry = $this->getCacheEntry($inventory);
+		$inventoryId = spl_object_id($inventory);
+		$converterId = spl_object_id($typeConverter);
+		$iconCache = $this->groupIconCaches[$inventoryId][$converterId] ?? null;
+		if($iconCache === null){
+			$iconCache = [];
+			foreach($cachedEntry->groups as $index => $group){
+				if($group !== null){
+					$groupIcon = $group->getIcon();
+					//TODO: HACK! In 1.21.60, Workaround glitchy behaviour when an item is used as an icon for a group it
+					//doesn't belong to. Without this hack, both instances of the item will show a +, but neither of them
+					//will actually expand the group work correctly.
+					$groupIcon->getNamedTag()->setInt("___GroupBugWorkaround___", $index);
+					$iconCache[$index] = $typeConverter->coreItemStackToNet($groupIcon);
+				}
+			}
+			$this->groupIconCaches[$inventoryId][$converterId] = $iconCache;
+		}
+
 		$translate = function(Translatable|string $translatable) use ($session, $language, $forceLanguage) : string{
 			if(is_string($translatable)){
 				$message = $translatable;
@@ -134,16 +172,11 @@ final class CreativeInventoryCache{
 			if($group === null){
 				$groupEntries[] = new CreativeGroupEntry($categoryId, "", ItemStack::null());
 			}else{
-				$groupIcon = $group->getIcon();
-				//TODO: HACK! In 1.21.60, Workaround glitchy behaviour when an item is used as an icon for a group it
-				//doesn't belong to. Without this hack, both instances of the item will show a +, but neither of them
-				//will actually expand the group work correctly.
-				$groupIcon->getNamedTag()->setInt("___GroupBugWorkaround___", $index);
 				$groupName = $group->getName();
 				$groupEntries[] = new CreativeGroupEntry(
 					$categoryId,
 					$translate($groupName),
-					$typeConverter->coreItemStackToNet($groupIcon)
+					$iconCache[$index]
 				);
 			}
 		}
