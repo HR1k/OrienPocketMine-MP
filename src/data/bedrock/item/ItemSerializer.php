@@ -91,6 +91,30 @@ final class ItemSerializer{
 	 * @throws ItemTypeSerializeException
 	 */
 	public function serializeType(Item $item, ?ItemIdMetaDowngrader $downgrader = null) : Data{
+		$data = $this->serializeTypeWithoutTag($item, $downgrader);
+
+		$resultTag = $item->getNamedTag();
+		if($resultTag->count() > 0){
+			$extraTag = $data->getTag();
+			if($extraTag !== null){
+				$resultTag = $resultTag->merge($extraTag);
+			}
+			$data = new Data($data->getName(), $data->getMeta(), $data->getBlock(), $resultTag);
+		}
+
+		return $data;
+	}
+
+	/**
+	 * Serializes item type, meta and blockstate without reading or merging the item's named tag.
+	 *
+	 * @internal
+	 * @phpstan-template TItemType of Item
+	 * @phpstan-param TItemType $item
+	 *
+	 * @throws ItemTypeSerializeException
+	 */
+	public function serializeTypeWithoutTag(Item $item, ?ItemIdMetaDowngrader $downgrader = null) : Data{
 		if($item->isNull()){
 			throw new \InvalidArgumentException("Cannot serialize a null itemstack");
 		}
@@ -118,18 +142,11 @@ final class ItemSerializer{
 			$data = $serializer($item);
 		}
 
-		$resultTag = $item->getNamedTag();
-		if($resultTag->count() > 0){
-			$extraTag = $data->getTag();
-			if($extraTag !== null){
-				$resultTag = $resultTag->merge($extraTag);
-			}
-			$data = new Data($data->getName(), $data->getMeta(), $data->getBlock(), $resultTag);
-		}
-
 		if($downgrader !== null){
 			[$name, $meta] = $downgrader->downgrade($data->getName(), $data->getMeta());
-			$data = new Data($name, $meta, $data->getBlock(), $data->getTag());
+			if($name !== $data->getName() || $meta !== $data->getMeta()){
+				$data = new Data($name, $meta, $data->getBlock(), $data->getTag());
+			}
 		}
 
 		return $data;

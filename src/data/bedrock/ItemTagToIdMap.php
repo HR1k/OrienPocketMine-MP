@@ -29,6 +29,7 @@ use pocketmine\utils\Filesystem;
 use pocketmine\utils\ProtocolSingletonTrait;
 use pocketmine\utils\Utils;
 use function array_keys;
+use function count;
 use function gettype;
 use function is_array;
 use function is_string;
@@ -80,30 +81,42 @@ final class ItemTagToIdMap{
 		ProtocolInfo::PROTOCOL_1_20_0 => "-1.20.0",
 	];
 
+	/**
+	 * Cached pre-built tag => [id => true] lookup maps keyed by PATHS suffix so loading multiple protocols
+	 * reads and decodes each distinct JSON file once while copy-on-write arrays keep instances independently mutable.
+	 *
+	 * @phpstan-var array<string, array<string, array<string, true>>>
+	 */
+	private static array $cachedTagMaps = [];
+
 	private static function make(int $protocolId) : self{
-		$map = json_decode(Filesystem::fileGetContents(str_replace(".json", self::PATHS[$protocolId] . ".json", BedrockDataFiles::ITEM_TAGS_JSON)), true, flags: JSON_THROW_ON_ERROR);
-		if(!is_array($map)){
-			throw new AssumptionFailedError("Invalid item tag map, expected array");
-		}
-		$cleanMap = [];
-		foreach(Utils::promoteKeys($map) as $tagName => $ids){
-			if(!is_string($tagName)){
-				throw new AssumptionFailedError("Invalid item tag name $tagName, expected string as key");
+		$pathSuffix = self::PATHS[$protocolId];
+		if(!isset(self::$cachedTagMaps[$pathSuffix])){
+			$map = json_decode(Filesystem::fileGetContents(str_replace(".json", $pathSuffix . ".json", BedrockDataFiles::ITEM_TAGS_JSON)), true, flags: JSON_THROW_ON_ERROR);
+			if(!is_array($map)){
+				throw new AssumptionFailedError("Invalid item tag map, expected array");
 			}
-			if(!is_array($ids)){
-				throw new AssumptionFailedError("Invalid item tag $tagName, expected array of IDs as value");
-			}
-			$cleanIds = [];
-			foreach($ids as $id){
-				if(!is_string($id)){
-					throw new AssumptionFailedError("Invalid item tag $tagName, expected string as ID, got " . gettype($id));
+			$tagToIdsMap = [];
+			foreach(Utils::promoteKeys($map) as $tagName => $ids){
+				if(!is_string($tagName)){
+					throw new AssumptionFailedError("Invalid item tag name $tagName, expected string as key");
 				}
-				$cleanIds[] = $id;
+				if(!is_array($ids)){
+					throw new AssumptionFailedError("Invalid item tag $tagName, expected array of IDs as value");
+				}
+				foreach($ids as $id){
+					if(!is_string($id)){
+						throw new AssumptionFailedError("Invalid item tag $tagName, expected string as ID, got " . gettype($id));
+					}
+					$tagToIdsMap[$tagName][$id] = true;
+				}
 			}
-			$cleanMap[$tagName] = $cleanIds;
+			self::$cachedTagMaps[$pathSuffix] = $tagToIdsMap;
 		}
 
-		return new self($cleanMap);
+		$instance = new self([]);
+		$instance->tagToIdsMap = self::$cachedTagMaps[$pathSuffix];
+		return $instance;
 	}
 
 	/**
@@ -134,6 +147,10 @@ final class ItemTagToIdMap{
 		return array_keys($this->tagToIdsMap[$tag] ?? []);
 	}
 
+	public function hasTag(string $tag) : bool{
+		return isset($this->tagToIdsMap[$tag]) && count($this->tagToIdsMap[$tag]) > 0;
+	}
+
 	public function tagContainsId(string $tag, string $id) : bool{
 		return isset($this->tagToIdsMap[$tag][$id]);
 	}
@@ -148,6 +165,9 @@ final class ItemTagToIdMap{
 	 * @return array<string, list<string>>
 	 */
 	public function diff(ItemTagToIdMap $other) : array{
+		if($this === $other || $this->tagToIdsMap === $other->tagToIdsMap){
+			return [];
+		}
 		$diff = [];
 		foreach(Utils::stringifyKeys($this->tagToIdsMap) as $tag => $ids){
 			foreach(Utils::stringifyKeys($ids) as $id => $_){

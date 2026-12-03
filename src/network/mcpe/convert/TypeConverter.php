@@ -268,13 +268,31 @@ class TypeConverter{
 		return false;
 	}
 
+	private static ?LittleEndianNbtSerializer $nbtSerializer = null;
+	private static ?string $emptyExtraDataBuffer = null;
+	private static ?string $emptyShieldExtraDataBuffer = null;
+	private static ?ByteBufferWriter $extraDataWriter = null;
+	private ?int $cachedShieldRuntimeId = null;
+
+	private static function initEmptyExtraDataBuffer() : string{
+		$writer = new ByteBufferWriter();
+		(new ItemStackExtraData(null, canPlaceOn: [], canDestroy: []))->write($writer);
+		return self::$emptyExtraDataBuffer = $writer->getData();
+	}
+
+	private static function initEmptyShieldExtraDataBuffer() : string{
+		$writer = new ByteBufferWriter();
+		(new ItemStackExtraDataShield(null, canPlaceOn: [], canDestroy: [], blockingTick: 0))->write($writer);
+		return self::$emptyShieldExtraDataBuffer = $writer->getData();
+	}
+
 	/**
 	 * Computes a hash of an item's server-side NBT.
 	 * This is baked into an item's network NBT to make sure the client doesn't try to stack items with the same network
 	 * NBT but different server-side NBT.
 	 */
 	protected function hashNBT(Tag $tag) : string{
-		$encoded = (new LittleEndianNbtSerializer())->write(new TreeRoot($tag));
+		$encoded = (self::$nbtSerializer ??= new LittleEndianNbtSerializer())->write(new TreeRoot($tag));
 		return hash('sha256', $encoded, binary: true);
 	}
 
@@ -307,9 +325,10 @@ class TypeConverter{
 			return ItemStack::null();
 		}
 		$nbt = $itemStack->getNamedTag();
+		$rawNbt = $nbt;
 		if($nbt->count() === 0){
 			$nbt = null;
-		}else{
+		}elseif(self::class !== static::class || $nbt->getTag(Container::TAG_ITEMS) !== null || $nbt->getTag(Item::TAG_BLOCK_ENTITY_TAG) !== null){
 			$nbt = $this->cleanupUnnecessaryItemNBT($nbt);
 		}
 
@@ -321,8 +340,24 @@ class TypeConverter{
 			if($nbt === null){
 				$nbt = new CompoundTag();
 			}
+			if($nbt === $rawNbt){
+				$nbt = clone $nbt;
+			}
 			$nbt->setLong(self::PM_ID_TAG, $itemStack->getStateId());
 		}else{
+			if($nbt === null){
+				[$id, $meta, $blockRuntimeId] = $idMeta;
+				$shieldId = $this->cachedShieldRuntimeId ??= $this->getItemTypeDictionary()->fromStringId(ItemTypeNames::SHIELD);
+				return new ItemStack(
+					$id,
+					$meta,
+					$itemStack->getCount(),
+					$blockRuntimeId ?? ItemTranslator::NO_BLOCK_RUNTIME_ID,
+					$id === $shieldId ?
+						(self::$emptyShieldExtraDataBuffer ?? self::initEmptyShieldExtraDataBuffer()) :
+						(self::$emptyExtraDataBuffer ?? self::initEmptyExtraDataBuffer()),
+				);
+			}
 			[$id, $meta, $blockRuntimeId] = $idMeta;
 		}
 
@@ -330,15 +365,20 @@ class TypeConverter{
 			new ItemStackExtraDataShield($nbt, canPlaceOn: [], canDestroy: [], blockingTick: 0) :
 			new ItemStackExtraData($nbt, canPlaceOn: [], canDestroy: []);
 
-		$extraDataSerializer = new ByteBufferWriter();
+		$extraDataSerializer = self::$extraDataWriter ??= new ByteBufferWriter();
+		$extraDataSerializer->clear();
 		$extraData->write($extraDataSerializer);
+		$rawExtraData = $extraDataSerializer->getData();
+		if($extraDataSerializer->getUsedLength() > 65536){
+			self::$extraDataWriter = null;
+		}
 
 		return new ItemStack(
 			$id,
 			$meta,
 			$itemStack->getCount(),
 			$blockRuntimeId ?? ItemTranslator::NO_BLOCK_RUNTIME_ID,
-			$extraDataSerializer->getData(),
+			$rawExtraData,
 		);
 	}
 
