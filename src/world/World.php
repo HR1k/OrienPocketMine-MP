@@ -285,6 +285,7 @@ class World implements ChunkManager{
 	 * @phpstan-var array<ChunkPosHash, list<\Closure(TypeConverter) : ClientboundPacket[]>>
 	 */
 	private array $packetBuffersByChunkTypeConverter = [];
+	private static ?CallbackType $broadcastCallbackType = null;
 
 	/**
 	 * @var float[] chunkHash => timestamp of request
@@ -750,9 +751,9 @@ class World implements ChunkManager{
 			}
 
 			if($players === $this->getViewersForPosition($pos)){
-				$this->broadcastPacketToViewersByTypeConverter($pos, $closure);
+				$this->broadcastPacketToPlayersByTypeConverterUsingChunk($pos->getFloorX() >> Chunk::COORD_BIT_SIZE, $pos->getFloorZ() >> Chunk::COORD_BIT_SIZE, $closure);
 			}else{
-				TypeConverter::broadcastByTypeConverter($this->filterViewersForPosition($pos, $players), $closure);
+				TypeConverter::broadcastByTypeConverterUnchecked($this->filterViewersForPosition($pos, $players), $closure);
 			}
 		}else{
 			$pk = $sound->encode($pos);
@@ -825,9 +826,9 @@ class World implements ChunkManager{
 			};
 
 			if($players === $this->getViewersForPosition($pos)){
-				$this->broadcastPacketToViewersByTypeConverter($pos, $closure);
+				$this->broadcastPacketToPlayersByTypeConverterUsingChunk($pos->getFloorX() >> Chunk::COORD_BIT_SIZE, $pos->getFloorZ() >> Chunk::COORD_BIT_SIZE, $closure);
 			}else{
-				TypeConverter::broadcastByTypeConverter($this->filterViewersForPosition($pos, $players), $closure);
+				TypeConverter::broadcastByTypeConverterUnchecked($this->filterViewersForPosition($pos, $players), $closure);
 			}
 		}else{
 			$pk = $particle->encode($pos);
@@ -896,6 +897,11 @@ class World implements ChunkManager{
 	 * @phpstan-param \Closure(TypeConverter) : ClientboundPacket[] $closure
 	 */
 	public function broadcastPacketToViewersByTypeConverter(Vector3 $pos, \Closure $closure) : void{
+		Utils::validateCallableSignature(self::$broadcastCallbackType ??= new CallbackType(
+			new ReturnType(BuiltInTypes::ARRAY, ReturnType::COVARIANT),
+			new ParameterType('typeConverter', TypeConverter::class),
+		), $closure);
+
 		$this->broadcastPacketToPlayersByTypeConverterUsingChunk($pos->getFloorX() >> Chunk::COORD_BIT_SIZE, $pos->getFloorZ() >> Chunk::COORD_BIT_SIZE, $closure);
 	}
 
@@ -903,16 +909,7 @@ class World implements ChunkManager{
 	 * @phpstan-param \Closure(TypeConverter) : ClientboundPacket[] $closure
 	 */
 	private function broadcastPacketToPlayersByTypeConverterUsingChunk(int $chunkX, int $chunkZ, \Closure $closure) : void{
-		Utils::validateCallableSignature(new CallbackType(
-			new ReturnType(BuiltInTypes::ARRAY, ReturnType::COVARIANT),
-			new ParameterType('typeConverter', TypeConverter::class),
-		), $closure);
-
-		if(!isset($this->packetBuffersByChunkTypeConverter[$index = World::chunkHash($chunkX, $chunkZ)])){
-			$this->packetBuffersByChunkTypeConverter[$index] = [$closure];
-		}else{
-			$this->packetBuffersByChunkTypeConverter[$index][] = $closure;
-		}
+		$this->packetBuffersByChunkTypeConverter[World::chunkHash($chunkX, $chunkZ)][] = $closure;
 	}
 
 	private function broadcastPacketToPlayersUsingChunk(int $chunkX, int $chunkZ, ClientboundPacket $packet) : void{
@@ -1134,18 +1131,22 @@ class World implements ChunkManager{
 					if(count($blocks) === 0){ //blocks can be set normally and then later re-set with direct send
 						continue;
 					}
-					World::getXZ($index, $chunkX, $chunkZ);
-					if(!$this->isChunkLoaded($chunkX, $chunkZ)){
+					$chunkPlayers = $this->playerChunkListeners[$index] ?? null;
+					if($chunkPlayers === null || count($chunkPlayers) === 0){
+						continue;
+					}
+					$chunk = $this->chunks[$index] ?? null;
+					if($chunk === null){
 						//a previous chunk may have caused this one to be unloaded by a ChunkListener
 						continue;
 					}
 					if(count($blocks) > 512){
-						$chunk = $this->getChunk($chunkX, $chunkZ) ?? throw new AssumptionFailedError("We already checked that the chunk is loaded");
-						foreach($this->getChunkPlayers($chunkX, $chunkZ) as $p){
+						World::getXZ($index, $chunkX, $chunkZ);
+						foreach($chunkPlayers as $p){
 							$p->onChunkChanged($chunkX, $chunkZ, $chunk);
 						}
 					}else{
-						$this->broadcastPacketToPlayersByTypeConverterUsingChunk($chunkX, $chunkZ, fn(TypeConverter $typeConverter) : array => $this->createBlockUpdatePackets($typeConverter, $blocks));
+						$this->packetBuffersByChunkTypeConverter[$index][] = fn(TypeConverter $typeConverter) : array => $this->createBlockUpdatePackets($typeConverter, $blocks);
 					}
 				}
 			}
@@ -1159,20 +1160,26 @@ class World implements ChunkManager{
 		}
 
 		foreach($this->packetBuffersByChunkTypeConverter as $index => $entries){
-			World::getXZ($index, $chunkX, $chunkZ);
-			TypeConverter::broadcastByTypeConverter($this->getChunkPlayers($chunkX, $chunkZ), function(TypeConverter $typeConverter) use ($index, $entries) : array{
-				return array_merge($this->packetBuffersByChunk[$index] ?? [], ...array_map(function(\Closure $closure) use ($typeConverter) : array{
-					return $closure($typeConverter);
-				}, $entries));
-			});
+			$chunkPlayers = $this->playerChunkListeners[$index] ?? null;
+			if($chunkPlayers !== null && count($chunkPlayers) > 0){
+				$plainPackets = $this->packetBuffersByChunk[$index] ?? null;
+				TypeConverter::broadcastByTypeConverterUnchecked($chunkPlayers, static function(TypeConverter $typeConverter) use ($plainPackets, $entries) : array{
+					$packets = $plainPackets ?? [];
+					foreach($entries as $closure){
+						foreach($closure($typeConverter) as $packet){
+							$packets[] = $packet;
+						}
+					}
+					return $packets;
+				});
+			}
 
 			unset($this->packetBuffersByChunk[$index]);
 		}
 
 		foreach($this->packetBuffersByChunk as $index => $entries){
-			World::getXZ($index, $chunkX, $chunkZ);
-			$chunkPlayers = $this->getChunkPlayers($chunkX, $chunkZ);
-			if(count($chunkPlayers) > 0){
+			$chunkPlayers = $this->playerChunkListeners[$index] ?? null;
+			if($chunkPlayers !== null && count($chunkPlayers) > 0){
 				NetworkBroadcastUtils::broadcastPackets($chunkPlayers, $entries);
 			}
 		}
