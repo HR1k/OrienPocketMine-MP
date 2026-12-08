@@ -24,8 +24,11 @@ declare(strict_types=1);
 namespace pocketmine\network\mcpe\convert;
 
 use PHPUnit\Framework\TestCase;
+use pocketmine\block\VanillaBlocks;
+use pocketmine\crafting\ExactRecipeIngredient;
 use pocketmine\data\bedrock\ItemTagDowngrader;
 use pocketmine\data\bedrock\ItemTagToIdMap;
+use pocketmine\item\VanillaItems;
 use pocketmine\network\mcpe\protocol\ProtocolInfo;
 
 final class PreviewProtocolMappingsTest extends TestCase{
@@ -75,5 +78,17 @@ final class PreviewProtocolMappingsTest extends TestCase{
 
 		$downgrader = ItemTagDowngrader::getInstance(ProtocolInfo::PROTOCOL_1_26_70_PREVIEW_26);
 		self::assertSame(ProtocolInfo::PROTOCOL_1_26_70_PREVIEW_26, $downgrader->getProtocolId());
+	}
+
+	public function testExactRecipeIngredientsRoundTripWithProtocolSpecificBlockIds() : void{
+		foreach([ProtocolInfo::PROTOCOL_1_26_60, ProtocolInfo::PROTOCOL_1_26_70_PREVIEW_26] as $protocolId){
+			$converter = TypeConverter::getInstance($protocolId);
+			foreach([VanillaBlocks::STONE()->asItem(), VanillaItems::STICK()] as $item){
+				$encoded = $converter->coreRecipeIngredientToNet(new ExactRecipeIngredient($item));
+				$decoded = $converter->netRecipeIngredientToCore($encoded);
+				self::assertInstanceOf(ExactRecipeIngredient::class, $decoded);
+				self::assertTrue($decoded->accepts($item), "Recipe ingredient mismatch for protocol $protocolId");
+			}
+		}
 	}
 }

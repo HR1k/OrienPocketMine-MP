@@ -212,8 +212,14 @@ class TypeConverter{
 
 		$blockRuntimeId = null;
 		if(($blockId = $this->blockItemIdMap->lookupBlockId($stringId)) !== null){
-			$blockRuntimeId = $this->blockTranslator->getBlockStateDictionary()->lookupStateIdFromIdMeta($blockId, $meta);
+			$dictionary = $this->blockTranslator->getBlockStateDictionary();
+			$blockRuntimeId = $dictionary->lookupStateIdFromIdMeta($blockId, $meta);
 			if($blockRuntimeId !== null){
+				if($this->blockTranslator->usesHashedNetworkIds()){
+					// Recipe descriptors identify a palette entry by name and meta, not by network hash.
+					$state = $dictionary->generateDataFromStateId($blockRuntimeId) ?? throw new AssumptionFailedError("Invalid palette ID $blockRuntimeId");
+					$blockRuntimeId = BlockStateHash::hash($state);
+				}
 				$meta = 0;
 			}
 		}
