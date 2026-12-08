@@ -226,7 +226,9 @@ class ResourcePacksPacketHandler extends PacketHandler{
 				//we don't force here, because it doesn't have user-facing effects
 				//but it does have an annoying side-effect when true: it makes
 				//the client remove its own non-server-supplied resource packs.
-				$this->session->sendDataPacket(ResourcePackStackPacket::create($stack, [], false, ProtocolInfo::MINECRAFT_VERSION_NETWORK, new Experiments([], false), false));
+				// Keep the existing base game version for older clients.
+				$baseGameVersion = $this->session->getProtocolId() < ProtocolInfo::PROTOCOL_1_26_70_PREVIEW_26 ? "1.26.60" : ProtocolInfo::MINECRAFT_VERSION_NETWORK;
+				$this->session->sendDataPacket(ResourcePackStackPacket::create($stack, [], false, $baseGameVersion, new Experiments([], false), false));
 				$this->session->getLogger()->debug("Applying resource pack stack");
 				break;
 			case ResourcePackClientResponseStatus::COMPLETED:
