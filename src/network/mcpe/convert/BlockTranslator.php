@@ -208,7 +208,8 @@ final class BlockTranslator{
 		return self::$loaded[$cacheKey] ??= new self(
 			BlockStateDictionary::loadFromString(
 				Filesystem::fileGetContents(str_replace(".nbt", $paths[self::CANONICAL_BLOCK_STATES_PATH] . ".nbt", BedrockDataFiles::CANONICAL_BLOCK_STATES_NBT)),
-				Filesystem::fileGetContents(str_replace(".json", $paths[self::BLOCK_STATE_META_MAP_PATH] . ".json", BedrockDataFiles::BLOCK_STATE_META_MAP_JSON))
+				Filesystem::fileGetContents(str_replace(".json", $paths[self::BLOCK_STATE_META_MAP_PATH] . ".json", BedrockDataFiles::BLOCK_STATE_META_MAP_JSON)),
+				$protocolId === ProtocolInfo::PROTOCOL_1_26_70_PREVIEW_26
 			),
 			GlobalBlockStateHandlers::getSerializer(),
 			$hashedIds

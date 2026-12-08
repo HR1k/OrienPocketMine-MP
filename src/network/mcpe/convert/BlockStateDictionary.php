@@ -26,6 +26,7 @@ namespace pocketmine\network\mcpe\convert;
 use pocketmine\data\bedrock\block\BlockStateData;
 use pocketmine\data\bedrock\block\BlockTypeNames;
 use pocketmine\nbt\NbtDataException;
+use pocketmine\nbt\tag\ByteTag;
 use pocketmine\nbt\tag\Tag;
 use pocketmine\nbt\TreeRoot;
 use pocketmine\network\mcpe\protocol\serializer\NetworkNbtSerializer;
@@ -69,7 +70,8 @@ final class BlockStateDictionary{
 	 */
 	public function __construct(
 		private array $states,
-		private array $addedPropertyDefaults = []
+		private array $addedPropertyDefaults = [],
+		private bool $legacyRepeaterStates = false
 	){
 		$table = [];
 		foreach($this->states as $stateId => $stateNbt){
@@ -132,7 +134,18 @@ final class BlockStateDictionary{
 	}
 
 	public function generateCurrentDataFromStateId(int $networkRuntimeId) : ?BlockStateData{
-		return ($this->states[$networkRuntimeId] ?? null)?->generateCurrentStateData();
+		$state = ($this->states[$networkRuntimeId] ?? null)?->generateCurrentStateData();
+		if($state !== null && $this->legacyRepeaterStates && self::isRepeater($state->getName())){
+			// The core's existing repeater model has no locked state.
+			$properties = $state->getStates();
+			unset($properties["locked"]);
+			return new BlockStateData($state->getName(), $properties, $state->getVersion());
+		}
+		return $state;
+	}
+
+	private static function isRepeater(string $name) : bool{
+		return $name === "minecraft:powered_repeater" || $name === "minecraft:unpowered_repeater";
 	}
 
 	/**
@@ -151,6 +164,12 @@ final class BlockStateDictionary{
 		if($result === null && is_array($lookup) && isset($this->addedPropertyDefaults[$name])){
 			//this palette predates some properties of the block (e.g. stair corners), so look for the state with their defaults
 			$result = $lookup[BlockStateDictionaryEntry::encodeStateProperties(array_merge($data->getStates(), $this->addedPropertyDefaults[$name]))] ?? null;
+		}
+		if($result === null && is_array($lookup) && $this->legacyRepeaterStates && self::isRepeater($name) && $data->getState("locked") === null){
+			// 26.70 introduced locked; use the unlocked default from Axolotl's 0371 upgrade schema.
+			$properties = $data->getStates();
+			$properties["locked"] = new ByteTag(0);
+			$result = $lookup[BlockStateDictionaryEntry::encodeStateProperties($properties)] ?? null;
 		}
 		return $result;
 	}
@@ -196,7 +215,7 @@ final class BlockStateDictionary{
 		);
 	}
 
-	public static function loadFromString(string $blockPaletteContents, string $metaMapContents) : self{
+	public static function loadFromString(string $blockPaletteContents, string $metaMapContents, bool $legacyRepeaterStates = false) : self{
 		$upgrader = GlobalBlockStateHandlers::getUpgrader()->getBlockStateUpgrader();
 		$metaMap = json_decode($metaMapContents, flags: JSON_THROW_ON_ERROR);
 		if(!is_array($metaMap)){
@@ -242,6 +261,6 @@ final class BlockStateDictionary{
 			}
 		}
 
-		return new self($entries, array_filter($addedPropertyDefaults, fn(array $properties) => count($properties) !== 0));
+		return new self($entries, array_filter($addedPropertyDefaults, fn(array $properties) => count($properties) !== 0), $legacyRepeaterStates);
 	}
 }

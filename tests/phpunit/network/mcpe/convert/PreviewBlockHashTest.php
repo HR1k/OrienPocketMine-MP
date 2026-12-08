@@ -28,6 +28,7 @@ use pocketmine\block\RuntimeBlockStateRegistry;
 use pocketmine\block\VanillaBlocks;
 use pocketmine\crafting\ExactRecipeIngredient;
 use pocketmine\data\bedrock\block\BlockStateData;
+use pocketmine\nbt\tag\ByteTag;
 use pocketmine\network\mcpe\protocol\ProtocolInfo;
 use pocketmine\network\mcpe\protocol\types\recipe\StringIdMetaItemDescriptor;
 use pocketmine\world\format\io\GlobalBlockStateHandlers;
@@ -111,5 +112,30 @@ final class PreviewBlockHashTest extends TestCase{
 
 		// Report at least one failing state per affected block, rather than silently accepting INFO_UPDATE.
 		self::assertSame([], $failures);
+	}
+
+	public function test2259RepeatersUseUnlockedNetworkStateWithoutChangingCoreState() : void{
+		$legacy = BlockTranslator::loadFromProtocolId(ProtocolInfo::PROTOCOL_1_26_60);
+		$preview = BlockTranslator::loadFromProtocolId(ProtocolInfo::PROTOCOL_1_26_70_PREVIEW_26);
+		$serializer = GlobalBlockStateHandlers::getSerializer();
+		$deserializer = GlobalBlockStateHandlers::getDeserializer();
+		foreach(VanillaBlocks::REDSTONE_REPEATER()->generateStatePermutations() as $block){
+			$stateId = $block->getStateId();
+			$state = $serializer->serialize($stateId);
+			self::assertNull($state->getState("locked"));
+			self::assertTrue($state->equals($legacy->internalIdToNetworkStateData($stateId)));
+
+			$networkState = $preview->internalIdToNetworkStateData($stateId);
+			$locked = $networkState->getState("locked");
+			self::assertInstanceOf(ByteTag::class, $locked);
+			self::assertSame(0, $locked->getValue());
+			self::assertSame($state->getName(), $networkState->getName());
+			$networkId = $preview->internalIdToNetworkId($stateId);
+			self::assertSame(BlockStateHash::hash($networkState), $networkId);
+			$decoded = $preview->networkIdToCurrentStateData($networkId);
+			self::assertNotNull($decoded);
+			self::assertTrue($state->equals($decoded));
+			self::assertSame($stateId, $deserializer->deserialize($decoded));
+		}
 	}
 }
