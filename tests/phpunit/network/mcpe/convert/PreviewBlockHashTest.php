@@ -24,11 +24,13 @@ declare(strict_types=1);
 namespace pocketmine\network\mcpe\convert;
 
 use PHPUnit\Framework\TestCase;
+use pocketmine\block\RuntimeBlockStateRegistry;
 use pocketmine\block\VanillaBlocks;
 use pocketmine\crafting\ExactRecipeIngredient;
 use pocketmine\data\bedrock\block\BlockStateData;
 use pocketmine\network\mcpe\protocol\ProtocolInfo;
 use pocketmine\network\mcpe\protocol\types\recipe\StringIdMetaItemDescriptor;
+use pocketmine\world\format\io\GlobalBlockStateHandlers;
 
 final class PreviewBlockHashTest extends TestCase{
 
@@ -80,5 +82,34 @@ final class PreviewBlockHashTest extends TestCase{
 		self::assertInstanceOf(StringIdMetaItemDescriptor::class, $preview);
 		self::assertSame($legacy->getId(), $preview->getId());
 		self::assertSame($legacy->getMeta(), $preview->getMeta());
+	}
+
+	public function testAllRegisteredBlockStatesMapTo2259WithoutFallback() : void{
+		$preview = BlockTranslator::loadFromProtocolId(ProtocolInfo::PROTOCOL_1_26_70_PREVIEW_26);
+		$dictionary = $preview->getBlockStateDictionary();
+		$serializer = GlobalBlockStateHandlers::getSerializer();
+		$states = RuntimeBlockStateRegistry::getInstance()->getAllKnownStates();
+		self::assertNotSame([], $states);
+		$failures = [];
+		foreach($states as $block){
+			$stateId = $block->getStateId();
+			$state = $serializer->serialize($stateId);
+			$paletteId = $dictionary->lookupStateIdFromData($state);
+			if($paletteId === null){
+				$failures[$state->getName()] ??= "Missing 2259 palette state: " . $state->toVanillaNbt();
+				continue;
+			}
+
+			$paletteState = $dictionary->generateDataFromStateId($paletteId) ?? throw new \RuntimeException("Invalid palette ID $paletteId");
+			$currentState = $dictionary->generateCurrentDataFromStateId($paletteId) ?? throw new \RuntimeException("Invalid palette ID $paletteId");
+			$networkId = $preview->internalIdToNetworkId($stateId);
+			$decoded = $preview->networkIdToCurrentStateData($networkId);
+			if($networkId !== BlockStateHash::hash($paletteState) || $decoded === null || !$currentState->equals($decoded)){
+				$failures[$state->getName()] ??= "2259 hash round-trip mismatch: " . $state->toVanillaNbt();
+			}
+		}
+
+		// Report at least one failing state per affected block, rather than silently accepting INFO_UPDATE.
+		self::assertSame([], $failures);
 	}
 }
