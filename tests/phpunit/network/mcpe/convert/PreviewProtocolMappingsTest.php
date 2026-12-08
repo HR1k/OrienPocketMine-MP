@@ -33,8 +33,9 @@ use pocketmine\network\mcpe\protocol\ProtocolInfo;
 
 final class PreviewProtocolMappingsTest extends TestCase{
 
-	public function testPreviewMappingsAreAvailableForDirectServerSmokeTest() : void{
-		self::assertSame(2225, ProtocolInfo::CURRENT_PROTOCOL);
+	public function testCurrentAndLegacyProtocolMappingsAreSeparate() : void{
+		self::assertSame(2259, ProtocolInfo::CURRENT_PROTOCOL);
+		self::assertContains(2225, ProtocolInfo::ACCEPTED_PROTOCOL);
 		self::assertContains(2259, ProtocolInfo::ACCEPTED_PROTOCOL);
 		self::assertSame(291, ItemTranslator::getItemSchemaId(2259));
 		self::assertNotSame(
