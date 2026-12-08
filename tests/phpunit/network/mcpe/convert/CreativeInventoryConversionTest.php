@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace pocketmine\network\mcpe\convert;
 
 use PHPUnit\Framework\TestCase;
+use pocketmine\data\bedrock\item\BlockItemIdMap;
 use pocketmine\inventory\CreativeInventory;
 use pocketmine\network\mcpe\protocol\ProtocolInfo;
 
@@ -32,6 +33,30 @@ use pocketmine\network\mcpe\protocol\ProtocolInfo;
  * crashing the server while preparing the creative inventory on login.
  */
 class CreativeInventoryConversionTest extends TestCase{
+
+	public function testProtocolBlockItemMappingsPreserveLegacyApi() : void{
+		$current = BlockItemIdMap::getInstance();
+		self::assertSame($current, BlockItemIdMap::getInstanceForProtocol(ProtocolInfo::PROTOCOL_1_26_60));
+		$old = BlockItemIdMap::getInstanceForProtocol(ProtocolInfo::PROTOCOL_1_26_50);
+		self::assertSame("minecraft:disc_press", $current->lookupBlockId("minecraft:disc_press"));
+		self::assertNull($old->lookupBlockId("minecraft:disc_press"));
+		self::assertSame($old, BlockItemIdMap::getInstanceForProtocol(ProtocolInfo::PROTOCOL_1_26_50));
+		self::assertSame($current, BlockItemIdMap::getInstance());
+		self::assertSame("minecraft:stone", (new BlockItemIdMap(["minecraft:stone" => "minecraft:stone"]))->lookupBlockId("minecraft:stone"));
+	}
+
+	public function testCreativeEntriesConvertForOlderProtocols() : void{
+		foreach([ProtocolInfo::PROTOCOL_1_26_40, ProtocolInfo::PROTOCOL_1_26_44, ProtocolInfo::PROTOCOL_1_26_45, ProtocolInfo::PROTOCOL_1_26_50] as $protocolId){
+			$converter = TypeConverter::getInstance($protocolId);
+			foreach(CreativeInventory::getInstance()->getAllEntries() as $entry){
+				self::assertNotNull($converter->coreItemStackToNet($entry->getItem()));
+				$group = $entry->getGroup();
+				if($group !== null){
+					self::assertNotNull($converter->coreItemStackToNet($group->getIcon()));
+				}
+			}
+		}
+	}
 
 	/**
 	 * @doesNotPerformAssertions
