@@ -887,7 +887,10 @@ final class BlockTypeIds{
 	public const CINNABAR_BRICK_STAIRS = 10856;
 	public const CINNABAR_BRICK_WALL = 10857;
 
-	public const FIRST_UNUSED_BLOCK_ID = 10858;
+	public const PISTON = 10858;
+	public const STICKY_PISTON = 10859;
+	public const OBSERVER = 10860;
+	public const FIRST_UNUSED_BLOCK_ID = 10861;
 
 	private static int $nextDynamicId = self::FIRST_UNUSED_BLOCK_ID;
 

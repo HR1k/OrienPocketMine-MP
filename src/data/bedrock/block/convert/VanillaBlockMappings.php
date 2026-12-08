@@ -1286,6 +1286,41 @@ final class VanillaBlockMappings{
 	}
 
 	private static function register1to1CustomMappings(BlockSerializerDeserializerRegistrar $reg, CommonProperties $commonProperties) : void{
+
+		$reg->mapModel(
+			Model::create(Blocks::PISTON(), Ids::PISTON)
+				->properties([$commonProperties->anyFacingClassic])
+		);
+
+		$reg->mapModel(
+			Model::create(Blocks::STICKY_PISTON(), Ids::STICKY_PISTON)
+				->properties([$commonProperties->anyFacingClassic])
+		);
+
+		$reg->mapModel(
+			Model::create(Blocks::OBSERVER(), Ids::OBSERVER)
+				->properties([
+					new ValueFromStringProperty(
+						"minecraft:facing_direction",
+						IntFromRawStateMap::string([
+							Facing::DOWN => "down",
+							Facing::UP => "up",
+							Facing::NORTH => "north",
+							Facing::SOUTH => "south",
+							Facing::WEST => "west",
+							Facing::EAST => "east"
+						]),
+						fn(\pocketmine\block\Observer $b) => $b->getFacing(),
+						fn(\pocketmine\block\Observer $b, int $v) => $b->setFacing($v)
+					),
+					new BoolProperty(
+						StateNames::POWERED_BIT,
+						fn(\pocketmine\block\Observer $b) => $b->isPowered(),
+						fn(\pocketmine\block\Observer $b, bool $v) => $b->setPowered($v)
+					)
+				])
+		);
+
 		//TODO: some of these have repeated accessor refs, we might be able to deduplicate them
 		//A
 		$reg->mapModel(Model::create(Blocks::ACTIVATOR_RAIL(), Ids::ACTIVATOR_RAIL)->properties([

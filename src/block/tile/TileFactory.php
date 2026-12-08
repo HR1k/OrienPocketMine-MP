@@ -93,7 +93,7 @@ final class TileFactory{
 		//TODO: JigsawBlock
 		//TODO: MovingBlock
 		//TODO: NetherReactor
-		//TODO: PistonArm
+		$this->register(PistonArm::class, ["PistonArm", "minecraft:piston_arm"]);
 		//TODO: StructureBlock
 	}
 

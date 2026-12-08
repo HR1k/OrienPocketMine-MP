@@ -26,6 +26,7 @@ namespace pocketmine\data\bedrock\block\upgrade;
 use PHPUnit\Framework\TestCase;
 use pocketmine\block\Block;
 use pocketmine\data\bedrock\block\BlockStateData;
+use pocketmine\nbt\tag\ByteTag;
 use pocketmine\nbt\tag\IntTag;
 use pocketmine\nbt\tag\StringTag;
 use const PHP_INT_MAX;
@@ -66,6 +67,20 @@ class BlockStateUpgraderTest extends TestCase{
 		self::assertTrue($stateData->equals($getStateData()), "Upgrading states must not alter the original input");
 
 		return $result;
+	}
+
+	public function testOrienLegacyIronBarsAndWallDefaultsPreserveExistingConnections() : void{
+		$legacyVersion = (1 << 24) | (26 << 16) | (44 << 8);
+		$bars = new BlockStateData("minecraft:iron_bars", ["minecraft:connection_east" => new ByteTag(1)], $legacyVersion);
+		$upgradedBars = $this->upgrader->upgrade($bars);
+		self::assertSame(1, $upgradedBars->getState("minecraft:connection_east")?->getValue());
+		self::assertSame(0, $upgradedBars->getState("minecraft:connection_north")?->getValue());
+
+		$wall = new BlockStateData("minecraft:cobblestone_wall", ["wall_connection_type_east" => new StringTag("tall")], $legacyVersion);
+		$upgradedWall = $this->upgrader->upgrade($wall);
+		self::assertSame("tall", $upgradedWall->getState("wall_connection_type_east")?->getValue());
+		self::assertSame("none", $upgradedWall->getState("wall_connection_type_west")?->getValue());
+		self::assertSame(1, $upgradedWall->getState("wall_post_bit")?->getValue());
 	}
 
 	public function testRenameId() : void{

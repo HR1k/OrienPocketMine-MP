@@ -174,6 +174,9 @@ final class StringToItemParser extends StringToTParser{
 		$result->registerBlock("bamboo_trapdoor", fn() => Blocks::BAMBOO_TRAPDOOR());
 		$result->registerBlock("banner", fn() => Blocks::BANNER());
 		$result->registerBlock("barrel", fn() => Blocks::BARREL());
+		$result->registerBlock("piston", fn() => Blocks::PISTON());
+		$result->registerBlock("sticky_piston", fn() => Blocks::STICKY_PISTON());
+		$result->registerBlock("observer", fn() => Blocks::OBSERVER());
 		$result->registerBlock("barrier", fn() => Blocks::BARRIER());
 		$result->registerBlock("basalt", fn() => Blocks::BASALT());
 		$result->registerBlock("beacon", fn() => Blocks::BEACON());
