@@ -85,6 +85,8 @@ class PreSpawnPacketHandler extends PacketHandler{
 
 			$this->session->getLogger()->debug("Preparing StartGamePacket");
 			$levelSettings = new LevelSettings();
+			// Do not change the vanilla version sent to pre-26.70 clients.
+			$levelSettings->vanillaVersion = $protocolId < ProtocolInfo::PROTOCOL_1_26_70_PREVIEW_26 ? "1.26.60" : ProtocolInfo::MINECRAFT_VERSION_NETWORK;
 			$levelSettings->seed = -1;
 			$levelSettings->spawnSettings = new SpawnSettings(SpawnSettings::BIOME_TYPE_DEFAULT, "", DimensionIds::OVERWORLD); //TODO: implement this properly
 			$levelSettings->worldGamemode = $typeConverter->coreGameModeToProtocol($this->server->getGamemode());
