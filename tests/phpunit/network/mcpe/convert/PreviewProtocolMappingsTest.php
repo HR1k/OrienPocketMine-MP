@@ -50,12 +50,28 @@ final class PreviewProtocolMappingsTest extends TestCase{
 		// Regression: a 2259 player previously crashed when the crafting cache constructed ItemTagDowngrader.
 		$oldTags = ItemTagToIdMap::getInstance(ProtocolInfo::PROTOCOL_1_26_60);
 		$previewTags = ItemTagToIdMap::getInstance(ProtocolInfo::PROTOCOL_1_26_70_PREVIEW_26);
-		// 26.70 adds a tag that must not leak into the 26.60 map.
+		// The pinned 26.70 data changes existing tags; preserve the 26.60 membership.
 		$tag = "minecraft:sulfur_cube_archetype_fast_sliding";
-		self::assertSame([], $oldTags->getIdsForTag($tag));
-		self::assertSame(["minecraft:blue_ice"], $previewTags->getIdsForTag($tag));
-		self::assertSame([], $oldTags->diff($previewTags));
-		self::assertSame([$tag => ["minecraft:blue_ice"]], $previewTags->diff($oldTags));
+		self::assertSame(["minecraft:blue_ice", "minecraft:packed_ice", "minecraft:snow"], $oldTags->getIdsForTag($tag));
+		self::assertSame([
+			"minecraft:chiseled_packed_ice",
+			"minecraft:packed_ice",
+			"minecraft:packed_ice_bricks",
+			"minecraft:snow",
+			"minecraft:snow_bricks",
+		], $previewTags->getIdsForTag($tag));
+		self::assertSame([$tag => ["minecraft:blue_ice"]], $oldTags->diff($previewTags));
+		self::assertSame([
+			"minecraft:music_disc" => ["minecraft:music_disc_flurry"],
+			"minecraft:sulfur_cube_archetype_cold" => ["minecraft:blue_ice"],
+			$tag => ["minecraft:chiseled_packed_ice", "minecraft:packed_ice_bricks", "minecraft:snow_bricks"],
+			"minecraft:sulfur_cube_archetype_slow_bouncy" => [
+				"minecraft:calcite_pillar",
+				"minecraft:chiseled_soulshale",
+				"minecraft:polished_calcite",
+				"minecraft:polished_calcite_bricks",
+			],
+		], $previewTags->diff($oldTags));
 
 		$downgrader = ItemTagDowngrader::getInstance(ProtocolInfo::PROTOCOL_1_26_70_PREVIEW_26);
 		self::assertSame(ProtocolInfo::PROTOCOL_1_26_70_PREVIEW_26, $downgrader->getProtocolId());
