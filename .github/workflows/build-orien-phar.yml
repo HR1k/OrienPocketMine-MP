@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - stable
+      - maintenance/ng-stable-sync-20261208
     paths:
       - "src/**"
       - "generated/**"
