@@ -47,7 +47,7 @@ final class ItemTagToIdMap{
 	private const PATHS = [
 		// Load the matching item tags for 26.70.
 		ProtocolInfo::PROTOCOL_1_26_70_PREVIEW_26 => "-1.26.70",
-		ProtocolInfo::CURRENT_PROTOCOL => "",
+		ProtocolInfo::PROTOCOL_1_26_60 => "",
 		ProtocolInfo::PROTOCOL_1_26_50 => "",
 		ProtocolInfo::PROTOCOL_1_26_45 => "",
 		ProtocolInfo::PROTOCOL_1_26_44 => "",
