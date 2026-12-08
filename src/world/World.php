@@ -3250,9 +3250,8 @@ class World implements ChunkManager{
 		$nx = $x + $ox;
 		$nz = $z + $oz;
 
-		if($this->getChunk($nx >> 4, $nz >> 4) === null){
-			continue 2;
-		}
+		// Read an unloaded side as air for now, like the normal neighbour update.
+		// Loading that side later revisits the already-loaded border.
 
 		$neighbours[$face] =
 			$this->getBlockAt($nx, $y, $nz, false, false);
@@ -3270,7 +3269,7 @@ foreach(Facing::HORIZONTAL as $face){
 								$nx = $x + $ox;
 								$nz = $z + $oz;
 
-								if($this->getChunk($nx >> 4, $nz >> 4) === null){
+								if(!($pane instanceof \pocketmine\block\Fence) && $this->getChunk($nx >> 4, $nz >> 4) === null){
 									continue;
 								}
 
