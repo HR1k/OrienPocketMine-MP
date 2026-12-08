@@ -47,7 +47,7 @@ final class ItemTypeDictionaryFromDataHelper{
 	private const PATHS = [
 		// 26.70 item dictionary, independent of the default 26.60 dictionary.
 		ProtocolInfo::PROTOCOL_1_26_70_PREVIEW_26 => "-1.26.70",
-		ProtocolInfo::CURRENT_PROTOCOL => "",
+		ProtocolInfo::PROTOCOL_1_26_60 => "",
 		ProtocolInfo::PROTOCOL_1_26_50 => "-1.26.50",
 		ProtocolInfo::PROTOCOL_1_26_45 => "-1.26.40",
 		ProtocolInfo::PROTOCOL_1_26_44 => "-1.26.40",
