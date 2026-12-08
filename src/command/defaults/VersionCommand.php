@@ -33,6 +33,7 @@ use pocketmine\utils\Utils;
 use pocketmine\VersionInfo;
 use function count;
 use function implode;
+use function max;
 use function sprintf;
 use function stripos;
 use function strtolower;
@@ -60,6 +61,10 @@ class VersionCommand extends VanillaCommand{
 				$versionColor . VersionInfo::VERSION()->getFullVersion() . TextFormat::RESET,
 				TextFormat::GREEN . VersionInfo::GIT_HASH() . TextFormat::RESET
 			));
+			$latestProtocol = max(ProtocolInfo::ACCEPTED_PROTOCOL);
+			if($latestProtocol !== ProtocolInfo::CURRENT_PROTOCOL){
+				$sender->sendMessage("Latest supported Minecraft: " . TextFormat::GREEN . ProtocolInfo::MINECRAFT_VERSION . " (protocol " . $latestProtocol . ")" . TextFormat::RESET);
+			}
 			$sender->sendMessage(KnownTranslationFactory::pocketmine_command_version_minecraftVersion(
 				TextFormat::GREEN . ProtocolInfo::MINECRAFT_VERSION_NETWORK . TextFormat::RESET,
 				TextFormat::GREEN . ProtocolInfo::CURRENT_PROTOCOL . TextFormat::RESET
