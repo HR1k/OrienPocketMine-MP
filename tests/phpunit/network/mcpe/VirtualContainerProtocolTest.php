@@ -37,12 +37,13 @@ use pocketmine\network\mcpe\protocol\VirtualContainerClosePacket;
 use pocketmine\network\mcpe\protocol\VirtualContainerOpenPacket;
 
 /**
- * Exercises the locked Preview BedrockProtocol dependency without enabling Preview logins.
+ * Exercises the 26.70 BedrockProtocol dependency while retaining legacy compatibility.
  */
 final class VirtualContainerProtocolTest extends TestCase{
 
-	public function testPreviewPacketsRegisteredWithoutChangingCurrentProtocol() : void{
-		self::assertSame(2225, ProtocolInfo::CURRENT_PROTOCOL);
+	public function test2259PacketsRegisteredWithLegacyProtocolAccepted() : void{
+		self::assertSame(2259, ProtocolInfo::CURRENT_PROTOCOL);
+		self::assertContains(2225, ProtocolInfo::ACCEPTED_PROTOCOL);
 		self::assertContains(2259, ProtocolInfo::ACCEPTED_PROTOCOL);
 		self::assertInstanceOf(VirtualContainerOpenPacket::class, PacketPool::getInstance()->getPacketById(366));
 		self::assertInstanceOf(VirtualContainerClosePacket::class, PacketPool::getInstance()->getPacketById(367));
