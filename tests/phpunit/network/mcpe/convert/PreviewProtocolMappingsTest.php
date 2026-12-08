@@ -34,7 +34,7 @@ final class PreviewProtocolMappingsTest extends TestCase{
 		self::assertSame(2225, ProtocolInfo::CURRENT_PROTOCOL);
 		self::assertContains(2259, ProtocolInfo::ACCEPTED_PROTOCOL);
 		self::assertSame(291, ItemTranslator::getItemSchemaId(2259));
-		self::assertSame(
+		self::assertNotSame(
 			ItemTypeDictionaryFromDataHelper::loadFromProtocolId(2225),
 			ItemTypeDictionaryFromDataHelper::loadFromProtocolId(2259)
 		);
@@ -50,8 +50,12 @@ final class PreviewProtocolMappingsTest extends TestCase{
 		// Regression: a 2259 player previously crashed when the crafting cache constructed ItemTagDowngrader.
 		$oldTags = ItemTagToIdMap::getInstance(ProtocolInfo::PROTOCOL_1_26_60);
 		$previewTags = ItemTagToIdMap::getInstance(ProtocolInfo::PROTOCOL_1_26_70_PREVIEW_26);
+		// 26.70 adds a tag that must not leak into the 26.60 map.
+		$tag = "minecraft:sulfur_cube_archetype_fast_sliding";
+		self::assertSame([], $oldTags->getIdsForTag($tag));
+		self::assertSame(["minecraft:blue_ice"], $previewTags->getIdsForTag($tag));
 		self::assertSame([], $oldTags->diff($previewTags));
-		self::assertSame([], $previewTags->diff($oldTags));
+		self::assertSame([$tag => ["minecraft:blue_ice"]], $previewTags->diff($oldTags));
 
 		$downgrader = ItemTagDowngrader::getInstance(ProtocolInfo::PROTOCOL_1_26_70_PREVIEW_26);
 		self::assertSame(ProtocolInfo::PROTOCOL_1_26_70_PREVIEW_26, $downgrader->getProtocolId());
