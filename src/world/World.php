@@ -3269,7 +3269,8 @@ foreach(Facing::HORIZONTAL as $face){
 								$nx = $x + $ox;
 								$nz = $z + $oz;
 
-								if(!($pane instanceof \pocketmine\block\Fence) && $this->getChunk($nx >> 4, $nz >> 4) === null){
+								// An unloaded neighbour is not air; preserve the saved connection until its chunk loads.
+								if($this->getChunk($nx >> 4, $nz >> 4) === null){
 									continue;
 								}
 
