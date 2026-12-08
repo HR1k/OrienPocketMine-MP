@@ -61,8 +61,9 @@ final class TextPacketQueuePreviewTest extends TestCase{
 		self::assertSame($legacyWriter->getData(), $previewWriter->getData());
 	}
 
-	public function testPreviewAcceptedForTesting() : void{
-		self::assertSame(2225, ProtocolInfo::CURRENT_PROTOCOL);
+	public function test2259IsCurrentAnd2225RemainsAccepted() : void{
+		self::assertSame(2259, ProtocolInfo::CURRENT_PROTOCOL);
+		self::assertContains(2225, ProtocolInfo::ACCEPTED_PROTOCOL);
 		self::assertContains(2259, ProtocolInfo::ACCEPTED_PROTOCOL);
 	}
 }
