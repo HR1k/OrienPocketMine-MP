@@ -34,7 +34,7 @@
       "composer-runtime-api": "^2.0",
       "adhocore/json-comment": "~1.2.0",
       "axolotl-pm/bedrock-block-upgrade-schema": "~5.5.0+bedrock-1.26.60",
-      "nethergamesmc/bedrock-data": "dev-master",
+      "nethergamesmc/bedrock-data": "dev-test/bedrock-26.70-data",
       "axolotl-pm/bedrock-item-upgrade-schema": "~1.20.0+bedrock-1.26.60",
       "nethergamesmc/bedrock-protocol": "dev-preview/bedrock-26.70",
       "axolotl-pm/nethernet": "^0.3.2",

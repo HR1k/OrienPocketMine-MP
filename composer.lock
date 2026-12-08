@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "4a99c829b98093982c0b63c5b9bc4e16",
+    "content-hash": "b59a2b3d939f0b74330bf4f380104612",
     "packages": [
         {
             "name": "adhocore/json-comment",
@@ -270,28 +270,27 @@
         },
         {
             "name": "nethergamesmc/bedrock-data",
-            "version": "dev-master",
+            "version": "dev-test/bedrock-26.70-data",
             "source": {
                 "type": "git",
                 "url": "https://github.com/HR1k/bedrockdata.git",
-                "reference": "1bef357f40414f9884db9c210836e42eeec8b203"
+                "reference": "e33a758d7f85855676a7870fd6bf0f32e381ae29"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/HR1k/bedrockdata/zipball/1bef357f40414f9884db9c210836e42eeec8b203",
-                "reference": "1bef357f40414f9884db9c210836e42eeec8b203",
+                "url": "https://api.github.com/repos/HR1k/bedrockdata/zipball/e33a758d7f85855676a7870fd6bf0f32e381ae29",
+                "reference": "e33a758d7f85855676a7870fd6bf0f32e381ae29",
                 "shasum": ""
             },
-            "default-branch": true,
             "type": "library",
             "license": [
                 "CC0-1.0"
             ],
             "description": "Blobs of data generated from Minecraft: Bedrock Edition, used by PocketMine-MP",
             "support": {
-                "source": "https://github.com/HR1k/bedrockdata/tree/master"
+                "source": "https://github.com/HR1k/bedrockdata/tree/test/bedrock-26.70-data"
             },
-            "time": "2026-12-02T15:17:49+00:00"
+            "time": "2026-12-08T18:08:00+00:00"
         },
         {
             "name": "nethergamesmc/bedrock-protocol",

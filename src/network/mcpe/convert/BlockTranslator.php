@@ -42,10 +42,10 @@ final class BlockTranslator{
 	public const BLOCK_STATE_META_MAP_PATH = 1;
 
 	private const PATHS = [
-		// Temporary 26.60 palette baseline for 2259 direct-server connectivity checks.
+		// 26.70 palette; leave the default (26.60) files unchanged.
 		ProtocolInfo::PROTOCOL_1_26_70_PREVIEW_26 => [
-			self::CANONICAL_BLOCK_STATES_PATH => '',
-			self::BLOCK_STATE_META_MAP_PATH => '',
+			self::CANONICAL_BLOCK_STATES_PATH => '-1.26.70',
+			self::BLOCK_STATE_META_MAP_PATH => '-1.26.70',
 		],
 		ProtocolInfo::CURRENT_PROTOCOL => [
 			self::CANONICAL_BLOCK_STATES_PATH => '',
