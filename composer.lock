@@ -298,12 +298,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/HR1k/BedrockProtocol.git",
-                "reference": "9d84e0b8a46ae328e8675fa8e2f71f112048b6e6"
+                "reference": "4a914a0e4cbc201fc6009ee5cad90e0f5faa2534"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/HR1k/BedrockProtocol/zipball/9d84e0b8a46ae328e8675fa8e2f71f112048b6e6",
-                "reference": "9d84e0b8a46ae328e8675fa8e2f71f112048b6e6",
+                "url": "https://api.github.com/repos/HR1k/BedrockProtocol/zipball/4a914a0e4cbc201fc6009ee5cad90e0f5faa2534",
+                "reference": "4a914a0e4cbc201fc6009ee5cad90e0f5faa2534",
                 "shasum": ""
             },
             "require": {
@@ -345,7 +345,7 @@
             "support": {
                 "source": "https://github.com/HR1k/BedrockProtocol/tree/preview/bedrock-26.70"
             },
-            "time": "2026-12-08T21:05:44+00:00"
+            "time": "2026-12-08T21:30:32+00:00"
         },
         {
             "name": "netresearch/jsonmapper",
