@@ -47,8 +47,9 @@ final class StartGameManagedChatPreviewTest extends TestCase{
 		self::assertNull($decoded->getManagedChatEnabled());
 	}
 
-	public function testNgKeeps2225DefaultWhileAcceptingPreview() : void{
-		self::assertSame(2225, ProtocolInfo::CURRENT_PROTOCOL);
+	public function testNgUses2259DefaultWhileAccepting2225() : void{
+		self::assertSame(2259, ProtocolInfo::CURRENT_PROTOCOL);
+		self::assertContains(2225, ProtocolInfo::ACCEPTED_PROTOCOL);
 		self::assertContains(2259, ProtocolInfo::ACCEPTED_PROTOCOL);
 	}
 }
