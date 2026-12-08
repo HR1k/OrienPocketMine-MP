@@ -24,14 +24,19 @@ declare(strict_types=1);
 namespace pocketmine\world\particle;
 
 use pocketmine\block\Block;
+use pocketmine\math\Facing;
 use pocketmine\math\Vector3;
+use pocketmine\network\mcpe\convert\BlockTranslator;
 use pocketmine\network\mcpe\protocol\LevelEventPacket;
 use pocketmine\network\mcpe\protocol\types\LevelEvent;
+use pocketmine\utils\AssumptionFailedError;
 
 /**
  * This particle appears when a player is attacking a block face in survival mode attempting to break it.
  */
 class BlockPunchParticle extends BlockParticle{
+	private bool $hashedNetworkIds = false;
+
 	public function __construct(
 		Block $block,
 		private int $face
@@ -39,7 +44,27 @@ class BlockPunchParticle extends BlockParticle{
 		parent::__construct($block);
 	}
 
+	public function setBlockTranslator(BlockTranslator $blockTranslator) : void{
+		parent::setBlockTranslator($blockTranslator);
+		$this->hashedNetworkIds = $blockTranslator->usesHashedNetworkIds();
+	}
+
 	public function encode(Vector3 $pos) : array{
-		return [LevelEventPacket::create(LevelEvent::PARTICLE_PUNCH_BLOCK, $this->toRuntimeId() | ($this->face << 24), $pos)];
+		$networkId = $this->toRuntimeId();
+		if($this->hashedNetworkIds){
+			// Hashed block IDs occupy all 32 bits; send the face in the event ID instead.
+			$eventId = match($this->face){
+				Facing::DOWN => LevelEvent::PARTICLE_PUNCH_BLOCK_DOWN,
+				Facing::UP => LevelEvent::PARTICLE_PUNCH_BLOCK_UP,
+				Facing::NORTH => LevelEvent::PARTICLE_PUNCH_BLOCK_NORTH,
+				Facing::SOUTH => LevelEvent::PARTICLE_PUNCH_BLOCK_SOUTH,
+				Facing::WEST => LevelEvent::PARTICLE_PUNCH_BLOCK_WEST,
+				Facing::EAST => LevelEvent::PARTICLE_PUNCH_BLOCK_EAST,
+				default => throw new AssumptionFailedError("Invalid block face")
+			};
+			return [LevelEventPacket::create($eventId, $networkId, $pos)];
+		}
+
+		return [LevelEventPacket::create(LevelEvent::PARTICLE_PUNCH_BLOCK, $networkId | ($this->face << 24), $pos)];
 	}
 }

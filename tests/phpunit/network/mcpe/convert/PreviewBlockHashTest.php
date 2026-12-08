@@ -28,12 +28,55 @@ use pocketmine\block\RuntimeBlockStateRegistry;
 use pocketmine\block\VanillaBlocks;
 use pocketmine\crafting\ExactRecipeIngredient;
 use pocketmine\data\bedrock\block\BlockStateData;
+use pocketmine\math\Facing;
+use pocketmine\math\Vector3;
 use pocketmine\nbt\tag\ByteTag;
+use pocketmine\network\mcpe\protocol\LevelEventPacket;
 use pocketmine\network\mcpe\protocol\ProtocolInfo;
+use pocketmine\network\mcpe\protocol\types\LevelEvent;
 use pocketmine\network\mcpe\protocol\types\recipe\StringIdMetaItemDescriptor;
 use pocketmine\world\format\io\GlobalBlockStateHandlers;
+use pocketmine\world\particle\BlockPunchParticle;
 
 final class PreviewBlockHashTest extends TestCase{
+
+	public function testBlockPunchParticlesKeepFaceAndBlockIdForEachProtocol() : void{
+		$preview = BlockTranslator::loadFromProtocolId(ProtocolInfo::PROTOCOL_1_26_70_PREVIEW_26);
+		$legacy = BlockTranslator::loadFromProtocolId(ProtocolInfo::PROTOCOL_1_26_60);
+		$pos = new Vector3(1, 2, 3);
+		$faceEvents = [
+			Facing::DOWN => LevelEvent::PARTICLE_PUNCH_BLOCK_DOWN,
+			Facing::UP => LevelEvent::PARTICLE_PUNCH_BLOCK_UP,
+			Facing::NORTH => LevelEvent::PARTICLE_PUNCH_BLOCK_NORTH,
+			Facing::SOUTH => LevelEvent::PARTICLE_PUNCH_BLOCK_SOUTH,
+			Facing::WEST => LevelEvent::PARTICLE_PUNCH_BLOCK_WEST,
+			Facing::EAST => LevelEvent::PARTICLE_PUNCH_BLOCK_EAST,
+		];
+
+		foreach([VanillaBlocks::OBSIDIAN(), VanillaBlocks::BEDROCK()] as $block){
+			foreach($faceEvents as $face => $eventId){
+				$particle = new BlockPunchParticle($block, $face);
+				$particle->setBlockTranslator($preview);
+				$packets = $particle->encode($pos);
+				self::assertCount(1, $packets);
+				$packet = $packets[0];
+				self::assertInstanceOf(LevelEventPacket::class, $packet);
+				self::assertSame($eventId, $packet->eventId);
+				self::assertSame($preview->internalIdToNetworkId($block->getStateId()), $packet->eventData);
+				self::assertSame($pos, $packet->position);
+
+				// World::addParticle reuses the particle for viewers of different protocols.
+				$particle->setBlockTranslator($legacy);
+				$packets = $particle->encode($pos);
+				self::assertCount(1, $packets);
+				$packet = $packets[0];
+				self::assertInstanceOf(LevelEventPacket::class, $packet);
+				self::assertSame(LevelEvent::PARTICLE_PUNCH_BLOCK, $packet->eventId);
+				self::assertSame($legacy->internalIdToNetworkId($block->getStateId()) | ($face << 24), $packet->eventData);
+				self::assertSame($pos, $packet->position);
+			}
+		}
+	}
 
 	public function testKnownStoneHash() : void{
 		self::assertSame(-2144268767, BlockStateHash::hash(BlockStateData::current("minecraft:stone", [])));
