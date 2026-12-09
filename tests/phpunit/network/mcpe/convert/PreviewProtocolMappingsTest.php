@@ -29,7 +29,12 @@ use pocketmine\crafting\ExactRecipeIngredient;
 use pocketmine\data\bedrock\ItemTagDowngrader;
 use pocketmine\data\bedrock\ItemTagToIdMap;
 use pocketmine\item\VanillaItems;
+use pocketmine\math\Vector3;
+use pocketmine\network\mcpe\protocol\LevelSoundEventPacket;
 use pocketmine\network\mcpe\protocol\ProtocolInfo;
+use pocketmine\network\mcpe\protocol\types\entity\EntityIds;
+use pocketmine\network\mcpe\protocol\types\LevelSoundEvent;
+use pocketmine\world\sound\ThrowSound;
 
 final class PreviewProtocolMappingsTest extends TestCase{
 
@@ -79,6 +84,23 @@ final class PreviewProtocolMappingsTest extends TestCase{
 
 		$downgrader = ItemTagDowngrader::getInstance(ProtocolInfo::PROTOCOL_1_26_70_PREVIEW_26);
 		self::assertSame(ProtocolInfo::PROTOCOL_1_26_70_PREVIEW_26, $downgrader->getProtocolId());
+	}
+
+	public function testEnderPearlThrowSoundUsesPreviewEntityMapping() : void{
+		$sound = new ThrowSound(EntityIds::ENDER_PEARL);
+		foreach([ProtocolInfo::PROTOCOL_1_26_60 => EntityIds::PLAYER, ProtocolInfo::PROTOCOL_1_26_70_PREVIEW_26 => EntityIds::ENDER_PEARL] as $protocolId => $entityType){
+			$sound->setProtocolId($protocolId);
+			$packet = $sound->encode(new Vector3(0, 64, 0))[0];
+			self::assertInstanceOf(LevelSoundEventPacket::class, $packet);
+			self::assertSame(LevelSoundEvent::THROW, $packet->sound);
+			self::assertSame($entityType, $packet->entityType);
+		}
+
+		$defaultSound = new ThrowSound();
+		$defaultSound->setProtocolId(ProtocolInfo::PROTOCOL_1_26_70_PREVIEW_26);
+		$packet = $defaultSound->encode(new Vector3(0, 64, 0))[0];
+		self::assertInstanceOf(LevelSoundEventPacket::class, $packet);
+		self::assertSame(EntityIds::PLAYER, $packet->entityType);
 	}
 
 	public function testExactRecipeIngredientsRoundTripWithProtocolSpecificBlockIds() : void{
