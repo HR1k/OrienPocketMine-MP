@@ -43,8 +43,23 @@ final class NetworkBroadcastUtils{
 		if(count($packets) === 0){
 			throw new \InvalidArgumentException("Cannot broadcast empty list of packets");
 		}
+		if(count($recipients) === 0){
+			return false;
+		}
 
-		return Timings::$broadcastPackets->time(function() use ($recipients, $packets) : bool{
+		Timings::$broadcastPackets->startTiming();
+		try{
+			if(count($recipients) === 1){
+				foreach($recipients as $player){
+					if(!$player->isConnected()){
+						return false;
+					}
+					$session = $player->getNetworkSession();
+					$session->getBroadcaster()->broadcastPackets([spl_object_id($session) => $session], $packets);
+					return true;
+				}
+			}
+
 			/** @var NetworkSession[] $sessions */
 			$sessions = [];
 			foreach($recipients as $player){
@@ -62,15 +77,18 @@ final class NetworkBroadcastUtils{
 			$broadcasterTargets = [];
 			foreach($sessions as $recipient){
 				$broadcaster = $recipient->getBroadcaster();
-				$uniqueBroadcasters[spl_object_id($broadcaster)] = $broadcaster;
-				$broadcasterTargets[spl_object_id($broadcaster)][spl_object_id($recipient)] = $recipient;
+				$broadcasterId = spl_object_id($broadcaster);
+				$uniqueBroadcasters[$broadcasterId] = $broadcaster;
+				$broadcasterTargets[$broadcasterId][spl_object_id($recipient)] = $recipient;
 			}
-			foreach($uniqueBroadcasters as $broadcaster){
-				$broadcaster->broadcastPackets($broadcasterTargets[spl_object_id($broadcaster)], $packets);
+			foreach($uniqueBroadcasters as $broadcasterId => $broadcaster){
+				$broadcaster->broadcastPackets($broadcasterTargets[$broadcasterId], $packets);
 			}
 
 			return true;
-		});
+		}finally{
+			Timings::$broadcastPackets->stopTiming();
+		}
 	}
 
 	/**

@@ -395,8 +395,9 @@ class TypeConverter{
 		$converterRecipients = [];
 		foreach($players as $recipient){
 			$typeConverter = $recipient->getNetworkSession()->getTypeConverter();
-			$typeConverters[spl_object_id($typeConverter)] = $typeConverter;
-			$converterRecipients[spl_object_id($typeConverter)][spl_object_id($recipient)] = $recipient;
+			$converterId = spl_object_id($typeConverter);
+			$typeConverters[$converterId] = $typeConverter;
+			$converterRecipients[$converterId][spl_object_id($recipient)] = $recipient;
 		}
 
 		return [
@@ -414,6 +415,29 @@ class TypeConverter{
 			new ReturnType(BuiltInTypes::ARRAY, ReturnType::COVARIANT),
 			new ParameterType('typeConverter', TypeConverter::class),
 		), $closure);
+
+		// Avoid building converter groups when every recipient uses the same converter.
+		$firstConverter = null;
+		$multiConverter = false;
+		foreach($players as $recipient){
+			$typeConverter = $recipient->getNetworkSession()->getTypeConverter();
+			if($firstConverter === null){
+				$firstConverter = $typeConverter;
+			}elseif($typeConverter !== $firstConverter){
+				$multiConverter = true;
+				break;
+			}
+		}
+		if($firstConverter === null){
+			return;
+		}
+		if(!$multiConverter){
+			$packets = $closure($firstConverter);
+			if(count($packets) > 0){
+				NetworkBroadcastUtils::broadcastPackets($players, $packets);
+			}
+			return;
+		}
 
 		[$typeConverters, $converterRecipients] = self::sortByConverter($players);
 
