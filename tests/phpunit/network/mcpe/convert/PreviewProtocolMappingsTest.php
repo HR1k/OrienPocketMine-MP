@@ -86,21 +86,44 @@ final class PreviewProtocolMappingsTest extends TestCase{
 		self::assertSame(ProtocolInfo::PROTOCOL_1_26_70_PREVIEW_26, $downgrader->getProtocolId());
 	}
 
-	public function testEnderPearlThrowSoundUsesPreviewEntityMapping() : void{
-		$sound = new ThrowSound(EntityIds::ENDER_PEARL);
-		foreach([ProtocolInfo::PROTOCOL_1_26_60 => EntityIds::PLAYER, ProtocolInfo::PROTOCOL_1_26_70_PREVIEW_26 => EntityIds::ENDER_PEARL] as $protocolId => $entityType){
-			$sound->setProtocolId($protocolId);
+	public function testThrowSoundUsesProjectileMappingOn2259() : void{
+		foreach([
+			EntityIds::EGG,
+			EntityIds::ENDER_PEARL,
+			EntityIds::EYE_OF_ENDER_SIGNAL,
+			EntityIds::FISHING_HOOK,
+			EntityIds::ICE_BOMB,
+			EntityIds::LINGERING_POTION,
+			EntityIds::SNOWBALL,
+			EntityIds::SPLASH_POTION,
+			EntityIds::WIND_CHARGE_PROJECTILE,
+			EntityIds::XP_BOTTLE
+		] as $entityType){
+			$sound = new ThrowSound($entityType);
+			foreach([ProtocolInfo::PROTOCOL_1_26_60 => EntityIds::PLAYER, ProtocolInfo::PROTOCOL_1_26_70_PREVIEW_26 => $entityType] as $protocolId => $expectedEntityType){
+				$sound->setProtocolId($protocolId);
+				$packet = $sound->encode(new Vector3(0, 64, 0))[0];
+				self::assertInstanceOf(LevelSoundEventPacket::class, $packet);
+				self::assertSame(LevelSoundEvent::THROW, $packet->sound);
+				self::assertSame($expectedEntityType, $packet->entityType);
+			}
+		}
+	}
+
+	public function testGenericThrowSoundPreservesLegacyMappingAndAvoidsEnderEyeOn2259() : void{
+		foreach([null, EntityIds::PLAYER, "orien:custom_projectile"] as $projectileType){
+			$sound = new ThrowSound($projectileType);
 			$packet = $sound->encode(new Vector3(0, 64, 0))[0];
 			self::assertInstanceOf(LevelSoundEventPacket::class, $packet);
-			self::assertSame(LevelSoundEvent::THROW, $packet->sound);
-			self::assertSame($entityType, $packet->entityType);
+			self::assertSame(EntityIds::PLAYER, $packet->entityType);
+			foreach([ProtocolInfo::PROTOCOL_1_26_70_PREVIEW_26 => EntityIds::SNOWBALL, ProtocolInfo::PROTOCOL_1_26_60 => EntityIds::PLAYER] as $protocolId => $expectedEntityType){
+				$sound->setProtocolId($protocolId);
+				$packet = $sound->encode(new Vector3(0, 64, 0))[0];
+				self::assertInstanceOf(LevelSoundEventPacket::class, $packet);
+				self::assertSame(LevelSoundEvent::THROW, $packet->sound);
+				self::assertSame($expectedEntityType, $packet->entityType);
+			}
 		}
-
-		$defaultSound = new ThrowSound();
-		$defaultSound->setProtocolId(ProtocolInfo::PROTOCOL_1_26_70_PREVIEW_26);
-		$packet = $defaultSound->encode(new Vector3(0, 64, 0))[0];
-		self::assertInstanceOf(LevelSoundEventPacket::class, $packet);
-		self::assertSame(EntityIds::PLAYER, $packet->entityType);
 	}
 
 	public function testExactRecipeIngredientsRoundTripWithProtocolSpecificBlockIds() : void{
