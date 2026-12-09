@@ -102,6 +102,7 @@ use pocketmine\item\Durable;
 use pocketmine\item\enchantment\EnchantmentInstance;
 use pocketmine\item\enchantment\MeleeWeaponEnchantment;
 use pocketmine\item\Item;
+use pocketmine\item\ItemTypeIds;
 use pocketmine\item\ItemUseResult;
 use pocketmine\item\Releasable;
 use pocketmine\lang\KnownTranslationFactory;
@@ -113,6 +114,7 @@ use pocketmine\nbt\tag\IntTag;
 use pocketmine\network\mcpe\NetworkSession;
 use pocketmine\network\mcpe\protocol\AnimatePacket;
 use pocketmine\network\mcpe\protocol\MovePlayerPacket;
+use pocketmine\network\mcpe\protocol\ProtocolInfo;
 use pocketmine\network\mcpe\protocol\SetActorMotionPacket;
 use pocketmine\network\mcpe\protocol\types\BlockPosition;
 use pocketmine\network\mcpe\protocol\types\DimensionIds;
@@ -1794,6 +1796,30 @@ class Player extends Human implements CommandSender, ChunkListener, IPlayer, Nev
 
 			$returnedItems = [];
 			$result = $item->onReleaseUsing($this, $returnedItems);
+			// Legacy crossbows (e.g. libvanilla) finish charging in onClickAir()
+			// rather than onReleaseUsing(). Protocol 2259 clients send a release
+			// transaction after holding the item. Complete only an uncharged
+			// crossbow, never fire one or override an implemented release hook.
+			if($result === ItemUseResult::NONE &&
+				$this->getNetworkSession()->getProtocolId() >= ProtocolInfo::PROTOCOL_1_26_70_PREVIEW_26 &&
+				$item->getTypeId() === ItemTypeIds::CROSSBOW &&
+				!($item instanceof Releasable) &&
+				$item->getNamedTag()->getTag("chargedItem") === null &&
+				!$this->isSpectator()){
+				$directionVector = $this->getDirectionVector();
+				$ev = new PlayerItemUseEvent($this, $item, $directionVector);
+				$ev->call();
+				if(!$ev->isCancelled() &&
+					$this->isUsingItem() &&
+					!$this->isSpectator() &&
+					!$this->hasItemCooldown($item) &&
+					$item->getNamedTag()->getTag("chargedItem") === null &&
+					$oldItem->equalsExact($this->inventory->getItemInHand())){
+					// The item's existing implementation validates the charge
+					// duration and ammunition, and persists the charged item.
+					$result = $item->onClickAir($this, $directionVector, $returnedItems);
+				}
+			}
 			if($result === ItemUseResult::SUCCESS){
 				$this->resetItemCooldown($oldItem);
 				$this->returnItemsFromAction($oldItem, $item, $returnedItems);
