@@ -71,9 +71,9 @@ final class NetworkBroadcastUtils{
 				return false;
 			}
 
-			/** @var PacketBroadcaster[] $uniqueBroadcasters */
+			/** @var array<int, PacketBroadcaster> $uniqueBroadcasters */
 			$uniqueBroadcasters = [];
-			/** @var NetworkSession[][] $broadcasterTargets */
+			/** @var array<int, array<int, NetworkSession>> $broadcasterTargets */
 			$broadcasterTargets = [];
 			foreach($sessions as $recipient){
 				$broadcaster = $recipient->getBroadcaster();

@@ -420,10 +420,10 @@ class TypeConverter{
 		$firstConverter = null;
 		$multiConverter = false;
 		foreach($players as $recipient){
-			$typeConverter = $recipient->getNetworkSession()->getTypeConverter();
+			$recipientConverter = $recipient->getNetworkSession()->getTypeConverter();
 			if($firstConverter === null){
-				$firstConverter = $typeConverter;
-			}elseif($typeConverter !== $firstConverter){
+				$firstConverter = $recipientConverter;
+			}elseif($recipientConverter !== $firstConverter){
 				$multiConverter = true;
 				break;
 			}
