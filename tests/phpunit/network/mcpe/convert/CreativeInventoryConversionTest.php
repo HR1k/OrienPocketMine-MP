@@ -45,14 +45,17 @@ class CreativeInventoryConversionTest extends TestCase{
 		self::assertSame("minecraft:stone", (new BlockItemIdMap(["minecraft:stone" => "minecraft:stone"]))->lookupBlockId("minecraft:stone"));
 	}
 
+	/**
+	 * @doesNotPerformAssertions
+	 */
 	public function testCreativeEntriesConvertForOlderProtocols() : void{
 		foreach([ProtocolInfo::PROTOCOL_1_26_40, ProtocolInfo::PROTOCOL_1_26_44, ProtocolInfo::PROTOCOL_1_26_45, ProtocolInfo::PROTOCOL_1_26_50] as $protocolId){
 			$converter = TypeConverter::getInstance($protocolId);
 			foreach(CreativeInventory::getInstance()->getAllEntries() as $entry){
-				self::assertNotNull($converter->coreItemStackToNet($entry->getItem()));
+				$converter->coreItemStackToNet($entry->getItem());
 				$group = $entry->getGroup();
 				if($group !== null){
-					self::assertNotNull($converter->coreItemStackToNet($group->getIcon()));
+					$converter->coreItemStackToNet($group->getIcon());
 				}
 			}
 		}

@@ -34,7 +34,7 @@ else
 	exit 1
 fi
 
-cp -r tests/plugins/TesterPlugin "$PLUGINS_DIR"
+cp -R tests/plugins/TesterPlugin "$PLUGINS_DIR"
 cp tests/plugins/TestScriptPlugin.php "$PLUGINS_DIR"
 
 echo -e "stop\n" | php PocketMine-MP.phar \
