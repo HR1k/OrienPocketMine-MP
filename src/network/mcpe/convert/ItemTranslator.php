@@ -74,15 +74,19 @@ final class ItemTranslator{
 	public function toNetworkId(Item $item) : array{
 		//TODO: we should probably come up with a cache for this
 
-		$itemData = $this->itemSerializer->serializeType($item, $this->itemDataDowngrader);
+		$itemData = $this->itemSerializer->serializeType($item);
 
-		try {
-			$numericId = $this->itemTypeDictionary->fromStringId($itemData->getName());
-		} catch (\InvalidArgumentException) {
-			throw new ItemTypeSerializeException("Unknown item type " . $itemData->getName());
+		[$stringId, $meta] = $this->itemDataDowngrader->downgrade($itemData->getName(), $itemData->getMeta());
+		$blockStateData = $itemData->getBlock();
+		if($blockStateData !== null && $stringId !== $itemData->getName() && $this->blockItemIdMap->lookupBlockId($stringId) === null){
+			$blockStateData = null;
 		}
 
-		$blockStateData = $itemData->getBlock();
+		try {
+			$numericId = $this->itemTypeDictionary->fromStringId($stringId);
+		} catch (\InvalidArgumentException) {
+			throw new ItemTypeSerializeException("Unknown item type " . $stringId);
+		}
 
 		if($blockStateData !== null){
 			$blockRuntimeId = $this->blockTranslator?->usesHashedNetworkIds() === true ?
@@ -95,7 +99,7 @@ final class ItemTranslator{
 			$blockRuntimeId = null;
 		}
 
-		return [$numericId, $itemData->getMeta(), $blockRuntimeId];
+		return [$numericId, $meta, $blockRuntimeId];
 	}
 
 	/**
@@ -132,6 +136,14 @@ final class ItemTranslator{
 		}
 
 		[$stringId, $networkMeta] = GlobalItemDataHandlers::getUpgrader()->getIdMetaUpgrader()->upgrade($stringId, $networkMeta);
+
+		if($blockStateData === null){
+			try{
+				$blockStateData = GlobalItemDataHandlers::getUpgrader()->getBlockItemStateData($stringId);
+			}catch(\InvalidArgumentException $e){
+				throw TypeConversionException::wrap($e, "Invalid network itemstack data");
+			}
+		}
 
 		try{
 			return $this->itemDeserializer->deserializeType(new SavedItemData($stringId, $networkMeta, $blockStateData));
