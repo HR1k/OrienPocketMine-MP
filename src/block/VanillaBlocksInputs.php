@@ -130,6 +130,19 @@ final class VanillaBlocksInputs extends RegistrySource{
 	}
 
 	protected function setup() : void{
+
+		self::register("piston", fn(BID $id) => new Piston(
+			$id, "Piston", new Info(new BreakInfo(1.5))
+		));
+
+		self::register("sticky_piston", fn(BID $id) => new Piston(
+			$id, "Sticky Piston", new Info(new BreakInfo(1.5))
+		));
+
+		self::register("observer", fn(BID $id) => new Observer(
+			$id, "Observer", new Info(new BreakInfo(3.0))
+		));
+
 		self::register("air", fn(BID $id) => new Air($id, "Air", new Info(BreakInfo::indestructible(-1.0))));
 
 		$railBreakInfo = new Info(new BreakInfo(0.7));
@@ -692,6 +705,7 @@ final class VanillaBlocksInputs extends RegistrySource{
 			WoodType::CHERRY => VanillaItems::CHERRY_SIGN(...),
 			WoodType::PALE_OAK => VanillaItems::PALE_OAK_SIGN(...),
 			WoodType::BAMBOO => VanillaItems::BAMBOO_SIGN(...),
+			WoodType::POPLAR => VanillaItems::POPLAR_SIGN(...),
 		};
 	}
 
@@ -712,6 +726,7 @@ final class VanillaBlocksInputs extends RegistrySource{
 			WoodType::CHERRY => VanillaItems::CHERRY_HANGING_SIGN(...),
 			WoodType::PALE_OAK => VanillaItems::PALE_OAK_HANGING_SIGN(...),
 			WoodType::BAMBOO => VanillaItems::BAMBOO_HANGING_SIGN(...),
+			WoodType::POPLAR => VanillaItems::POPLAR_HANGING_SIGN(...),
 		};
 	}
 

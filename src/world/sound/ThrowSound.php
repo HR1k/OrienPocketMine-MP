@@ -25,11 +25,19 @@ namespace pocketmine\world\sound;
 
 use pocketmine\math\Vector3;
 use pocketmine\network\mcpe\protocol\LevelSoundEventPacket;
+use pocketmine\network\mcpe\protocol\ProtocolInfo;
+use pocketmine\network\mcpe\protocol\types\entity\EntityIds;
 use pocketmine\network\mcpe\protocol\types\LevelSoundEvent;
 
-class ThrowSound implements Sound{
+class ThrowSound extends ProtocolSound{
+
+	public function __construct(private ?string $projectileType = null){}
 
 	public function encode(Vector3 $pos) : array{
-		return [LevelSoundEventPacket::create(LevelSoundEvent::THROW, $pos, -1, "minecraft:player", false, false, -1, null)];
+		// Preview has a distinct ender pearl throw sound; the player throw event
+		// resolves to the ender eye launch sound. Preserve legacy behavior.
+		$entityType = isset($this->protocolId) && $this->protocolId >= ProtocolInfo::PROTOCOL_1_26_70_PREVIEW_26 && $this->projectileType === EntityIds::ENDER_PEARL ?
+			EntityIds::ENDER_PEARL : EntityIds::PLAYER;
+		return [LevelSoundEventPacket::create(LevelSoundEvent::THROW, $pos, -1, $entityType, false, false, -1, null)];
 	}
 }
