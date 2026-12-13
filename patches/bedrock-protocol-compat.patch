@@ -1,0 +1,24 @@
+--- a/vendor/nethergamesmc/bedrock-protocol/src/TransferPacket.php
++++ b/vendor/nethergamesmc/bedrock-protocol/src/TransferPacket.php
+@@ -34,7 +34,7 @@
+ 	/**
+ 	 * @generate-create-func
+ 	 */
+-	public static function create(string $address, int $port, bool $reloadWorld, ?GatheringJoinInfo $gatheringsConfig, ?TransferPlayerUIOptions $serverTransferSettings) : self{
++	public static function create(string $address, int $port, bool $reloadWorld, ?GatheringJoinInfo $gatheringsConfig, ?TransferPlayerUIOptions $serverTransferSettings = null) : self{
+ 		$result = new self;
+ 		$result->address = $address;
+ 		$result->port = $port;
+--- a/vendor/nethergamesmc/bedrock-protocol/src/PlaySoundPacket.php
++++ b/vendor/nethergamesmc/bedrock-protocol/src/PlaySoundPacket.php
+@@ -55,8 +55,8 @@
+ 		bool $bypassListenerRangeCheck,
+ 		?int $serverSoundHandle,
+ 		?float $playbackPositionSeconds,
+-		?float $startDelaySeconds,
+-		?SoundAttachOptions $soundAttachOptions,
++		?float $startDelaySeconds = null,
++		?SoundAttachOptions $soundAttachOptions = null,
+ 	) : self{
+ 		$result = new self;
+ 		$result->soundName = $soundName;

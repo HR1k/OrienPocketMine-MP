@@ -88,6 +88,8 @@
       "sort-packages": true
    },
    "scripts": {
+      "post-install-cmd": "sh build/apply-orien-patches.sh",
+      "post-update-cmd": "sh build/apply-orien-patches.sh",
       "make-devtools": "@php -dphar.readonly=0 tests/plugins/DevTools/src/ConsoleScript.php --make ./ --relative tests/plugins/DevTools --out plugins/DevTools.phar",
       "make-server": [
          "@composer install --no-dev --classmap-authoritative --ignore-platform-reqs",

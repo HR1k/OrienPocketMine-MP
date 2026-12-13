@@ -36,7 +36,7 @@ class ThrowSound extends ProtocolSound{
 	public function encode(Vector3 $pos) : array{
 		// Preview has a distinct ender pearl throw sound; the player throw event
 		// resolves to the ender eye launch sound. Preserve legacy behavior.
-		$entityType = isset($this->protocolId) && $this->protocolId >= ProtocolInfo::PROTOCOL_1_26_70_PREVIEW_26 && $this->projectileType === EntityIds::ENDER_PEARL ?
+		$entityType = isset($this->protocolId) && $this->protocolId >= ProtocolInfo::PROTOCOL_1_26_70 && $this->projectileType === EntityIds::ENDER_PEARL ?
 			EntityIds::ENDER_PEARL : EntityIds::PLAYER;
 		return [LevelSoundEventPacket::create(LevelSoundEvent::THROW, $pos, -1, $entityType, false, false, -1, null)];
 	}

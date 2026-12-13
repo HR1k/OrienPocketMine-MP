@@ -116,7 +116,8 @@ class LoginPacketHandler extends PacketHandler{
 				throw PacketHandlingException::wrap($e);
 			}
 			if($version->getMajor() === 1 && $version->getMinor() === 26 && $version->getPatch() < 44){
-				$this->session->setProtocolId(ProtocolInfo::PROTOCOL_1_26_40);
+				$this->session->disconnect("OrienMC requires Minecraft 26.44 or newer.");
+                return true;
 			}
 		}
 

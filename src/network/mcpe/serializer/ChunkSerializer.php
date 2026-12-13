@@ -71,6 +71,10 @@ final class ChunkSerializer{
 		//if the protocol world bounds ever exceed the PM supported bounds again in the future, we might need to
 		//polyfill some stuff here
 		[$minSubChunkIndex, $maxSubChunkIndex] = self::getDimensionChunkBounds($dimensionId);
+		return self::computeSubChunkCount($chunk, $minSubChunkIndex, $maxSubChunkIndex);
+	}
+
+	private static function computeSubChunkCount(Chunk $chunk, int $minSubChunkIndex, int $maxSubChunkIndex) : int{
 		for($y = $maxSubChunkIndex, $count = $maxSubChunkIndex - $minSubChunkIndex + 1; $y >= $minSubChunkIndex; --$y, --$count){
 			if($chunk->getSubChunk($y)->isEmptyFast()){
 				continue;
@@ -89,13 +93,13 @@ final class ChunkSerializer{
 		$stream = new ByteBufferWriter();
 		$subChunks = [];
 
-		$subChunkCount = self::getSubChunkCount($chunk, $dimensionId);
-		$writtenCount = 0;
+		[$minSubChunkIndex, $maxSubChunkIndex] = self::getDimensionChunkBounds($dimensionId);
+		$subChunkCount = self::computeSubChunkCount($chunk, $minSubChunkIndex, $maxSubChunkIndex);
+		$blockTranslator = $typeConverter->getBlockTranslator();
 
-		[$minSubChunkIndex, ] = self::getDimensionChunkBounds($dimensionId);
-		for($y = $minSubChunkIndex; $writtenCount < $subChunkCount; ++$y, ++$writtenCount){
+		for($y = $minSubChunkIndex, $writtenCount = 0; $writtenCount < $subChunkCount; ++$y, ++$writtenCount){
 			$stream->clear();
-			self::serializeSubChunk($chunk->getSubChunk($y), $typeConverter->getBlockTranslator(), $stream, false);
+			self::serializeSubChunk($chunk->getSubChunk($y), $blockTranslator, $stream, false);
 			$subChunks[] = $stream->getData();
 		}
 
@@ -105,11 +109,15 @@ final class ChunkSerializer{
 	/**
 	 * @phpstan-param DimensionIds::* $dimensionId
 	 */
-	public static function serializeFullChunk(Chunk $chunk, int $dimensionId, TypeConverter $typeConverter, ?string $tiles = null) : string{
+	public static function serializeFullChunk(Chunk $chunk, int $dimensionId, TypeConverter $typeConverter, ?string $tiles = null, ?int $subChunkCount = null) : string{
 		$stream = new ByteBufferWriter();
 
-		foreach(self::serializeSubChunks($chunk, $dimensionId, $typeConverter) as $subChunk){
-			$stream->writeByteArray($subChunk);
+		[$minSubChunkIndex, $maxSubChunkIndex] = self::getDimensionChunkBounds($dimensionId);
+		$subChunkCount ??= self::computeSubChunkCount($chunk, $minSubChunkIndex, $maxSubChunkIndex);
+		$blockTranslator = $typeConverter->getBlockTranslator();
+
+		for($y = $minSubChunkIndex, $writtenCount = 0; $writtenCount < $subChunkCount; ++$y, ++$writtenCount){
+			self::serializeSubChunk($chunk->getSubChunk($y), $blockTranslator, $stream, false);
 		}
 
 		self::serializeBiomes($chunk, $dimensionId, $stream);
