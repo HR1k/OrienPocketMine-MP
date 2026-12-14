@@ -66,6 +66,6 @@ final class SessionStartPacketHandler extends PacketHandler{
 
 	protected function isCompatibleProtocol(int $protocolVersion) : bool{
 		return $protocolVersion >= ProtocolInfo::PROTOCOL_1_26_44
-            && in_array($protocolVersion, ProtocolInfo::ACCEPTED_PROTOCOL, true);
+			&& in_array($protocolVersion, ProtocolInfo::ACCEPTED_PROTOCOL, true);
 	}
 }
