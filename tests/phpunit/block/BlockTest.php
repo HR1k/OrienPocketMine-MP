@@ -265,6 +265,12 @@ class BlockTest extends TestCase{
 		self::assertLessThanOrEqual(32, Block::INTERNAL_STATE_DATA_BITS + $typeIdBitsMin, "State data size cannot be larger than " . (32 - $typeIdBitsMin) . " bits (need at least $typeIdBitsMin bits for block type ID)");
 	}
 
+	public function testSkyBlockDecorationRegistrations() : void{
+		self::assertSame(BlockTypeIds::HONEY_BLOCK, VanillaBlocks::HONEY_BLOCK()->getTypeId());
+		self::assertSame(\pocketmine\block\tile\Beehive::class, VanillaBlocks::BEEHIVE()->getIdInfo()->getTileClass());
+		self::assertSame(\pocketmine\block\tile\DecoratedPot::class, VanillaBlocks::DECORATED_POT()->getIdInfo()->getTileClass());
+	}
+
 	public function testAsItemFromItem() : void{
 		$block = VanillaBlocks::FLOWER_POT();
 		$item = $block->asItem();

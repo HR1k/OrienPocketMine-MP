@@ -32,6 +32,7 @@ use pocketmine\block\tile\Banner as TileBanner;
 use pocketmine\block\tile\Barrel as TileBarrel;
 use pocketmine\block\tile\Beacon as TileBeacon;
 use pocketmine\block\tile\Bed as TileBed;
+use pocketmine\block\tile\Beehive as TileBeehive;
 use pocketmine\block\tile\Bell as TileBell;
 use pocketmine\block\tile\BlastFurnace as TileBlastFurnace;
 use pocketmine\block\tile\BrewingStand as TileBrewingStand;
@@ -41,6 +42,7 @@ use pocketmine\block\tile\Chest as TileChest;
 use pocketmine\block\tile\ChiseledBookshelf as TileChiseledBookshelf;
 use pocketmine\block\tile\Comparator as TileComparator;
 use pocketmine\block\tile\DaylightSensor as TileDaylightSensor;
+use pocketmine\block\tile\DecoratedPot as TileDecoratedPot;
 use pocketmine\block\tile\EnchantTable as TileEnchantingTable;
 use pocketmine\block\tile\EnderChest as TileEnderChest;
 use pocketmine\block\tile\FlowerPot as TileFlowerPot;
@@ -153,7 +155,7 @@ final class VanillaBlocksInputs extends RegistrySource{
 		self::register("moss_carpet", fn(BID $id) => new MossCarpet($id, "Moss Carpet", new Info(BreakInfo::hoe(0.1, null, 0.5))));
 		self::register("bush", fn(BID $id) => new Bush($id, "Bush", new Info(BreakInfo::instant(ToolType::SHEARS, 1))));
 		self::register("mushroom_stem_variant", fn(BID $id) => new MushroomStemVariant($id, "Mushroom Stem Variant", new Info(new BreakInfo(0.2, ToolType::AXE, 0, 1.0))));
-		self::register("beehive", fn(BID $id) => new Beehive($id, "Beehive", new Info(new BreakInfo(0.6, ToolType::AXE, 0, 3.0))));
+		self::register("beehive", fn(BID $id) => new Beehive($id, "Beehive", new Info(new BreakInfo(0.6, ToolType::AXE, 0, 3.0))), TileBeehive::class);
 		self::register("kelp", fn(BID $id) => new Kelp($id, "Kelp", new Info(new BreakInfo(0.0, ToolType::NONE, 0, 0.0))));
 		self::register("seagrass", fn(BID $id) => new Seagrass($id, "Seagrass", new Info(new BreakInfo(0.0, ToolType::SHEARS, 0, 0.0))));
 		self::register("composter", fn(BID $id) => new Composter($id, "Composter", new Info(new BreakInfo(0.6, ToolType::AXE, 0, 3.0))));
@@ -163,7 +165,7 @@ final class VanillaBlocksInputs extends RegistrySource{
 		self::register("acacia_shelf", fn(BID $id) => new AcaciaShelf($id, "Acacia Shelf", new Info(new BreakInfo(2.0, ToolType::AXE, 0, 15.0))));
 		self::register("scaffolding", fn(BID $id) => new Scaffolding($id, "Scaffolding", new Info(new BreakInfo(0.0, ToolType::NONE, 0, 0.0))));
 		self::register("grindstone", fn(BID $id) => new Grindstone($id, "Grindstone", new Info(new BreakInfo(2.0, ToolType::PICKAXE, 0, 30.0))));
-		self::register("decorated_pot", fn(BID $id) => new DecoratedPot($id, "Decorated Pot", new Info(new BreakInfo(0.0, ToolType::NONE, 0, 0.0))));
+		self::register("decorated_pot", fn(BID $id) => new DecoratedPot($id, "Decorated Pot", new Info(new BreakInfo(0.0, ToolType::NONE, 0, 0.0))), TileDecoratedPot::class);
 		self::register("turtle_egg", fn(BID $id) => new TurtleEgg($id, "Turtle Egg", new Info(new BreakInfo(0.5, ToolType::NONE, 0, 2.5))));
 		self::register("frog_spawn", fn(BID $id) => new FrogSpawn($id, "Frog Spawn", new Info(new BreakInfo(0.0, ToolType::NONE, 0, 0.0))));
 		self::register("pointed_dripstone", fn(BID $id) => new PointedDripstone($id, "Pointed Dripstone", new Info(new BreakInfo(1.5, ToolType::PICKAXE, 0, 15.0))));
@@ -985,6 +987,7 @@ final class VanillaBlocksInputs extends RegistrySource{
 
 	private function registerBlocksR14() : void{
 		self::register("honeycomb", fn(BID $id) => new Opaque($id, "Honeycomb Block", new Info(new BreakInfo(0.6))));
+		self::register("honey_block", fn(BID $id) => new HoneyBlock($id, "Honey Block", new Info(new BreakInfo(0.0, ToolType::NONE, 0, 0.0))));
 	}
 
 	private function registerBlocksR16() : void{

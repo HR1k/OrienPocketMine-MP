@@ -932,7 +932,9 @@ final class BlockTypeIds{
 	public const POINTED_DRIPSTONE = 10897;
 	public const MANGROVE_PROPAGULE = 10898;
 
-	public const FIRST_UNUSED_BLOCK_ID = 10899;
+	public const HONEY_BLOCK = 10899;
+
+	public const FIRST_UNUSED_BLOCK_ID = 10900;
 
 	private static int $nextDynamicId = self::FIRST_UNUSED_BLOCK_ID;
 
