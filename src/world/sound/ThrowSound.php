@@ -29,6 +29,7 @@ use pocketmine\network\mcpe\protocol\PlaySoundPacket;
 use pocketmine\network\mcpe\protocol\ProtocolInfo;
 use pocketmine\network\mcpe\protocol\types\entity\EntityIds;
 use pocketmine\network\mcpe\protocol\types\LevelSoundEvent;
+use function mt_rand;
 
 class ThrowSound extends ProtocolSound{
 
