@@ -911,7 +911,28 @@ final class BlockTypeIds{
 	public const STICKY_PISTON = 10878;
 	public const OBSERVER = 10879;
 
-	public const FIRST_UNUSED_BLOCK_ID = 10880;
+	public const MOSS_BLOCK = 10880;
+	public const MOSS_CARPET = 10881;
+	public const BUSH = 10882;
+
+	public const MUSHROOM_STEM_VARIANT = 10883;
+	public const BEEHIVE = 10884;
+	public const KELP = 10885;
+	public const SEAGRASS = 10886;
+	public const COMPOSTER = 10887;
+	public const DARK_OAK_SHELF = 10888;
+	public const SPRUCE_SHELF = 10889;
+	public const LEAF_LITTER = 10890;
+	public const ACACIA_SHELF = 10891;
+	public const SCAFFOLDING = 10892;
+	public const GRINDSTONE = 10893;
+	public const DECORATED_POT = 10894;
+	public const TURTLE_EGG = 10895;
+	public const FROG_SPAWN = 10896;
+	public const POINTED_DRIPSTONE = 10897;
+	public const MANGROVE_PROPAGULE = 10898;
+
+	public const FIRST_UNUSED_BLOCK_ID = 10899;
 
 	private static int $nextDynamicId = self::FIRST_UNUSED_BLOCK_ID;
 

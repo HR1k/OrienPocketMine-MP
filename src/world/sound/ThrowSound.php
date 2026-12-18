@@ -25,6 +25,7 @@ namespace pocketmine\world\sound;
 
 use pocketmine\math\Vector3;
 use pocketmine\network\mcpe\protocol\LevelSoundEventPacket;
+use pocketmine\network\mcpe\protocol\PlaySoundPacket;
 use pocketmine\network\mcpe\protocol\ProtocolInfo;
 use pocketmine\network\mcpe\protocol\types\entity\EntityIds;
 use pocketmine\network\mcpe\protocol\types\LevelSoundEvent;
@@ -34,6 +35,12 @@ class ThrowSound extends ProtocolSound{
 	public function __construct(private ?string $projectileType = null){}
 
 	public function encode(Vector3 $pos) : array{
+		// The generic player THROW event resolves to the ender-eye sound on newer clients.
+		// Send the vanilla throwable sound directly, retaining the dedicated pearl event.
+		if(isset($this->protocolId) && $this->protocolId >= ProtocolInfo::PROTOCOL_1_26_70 && $this->projectileType !== EntityIds::ENDER_PEARL){
+			return [PlaySoundPacket::create("random.bow", $pos->x, $pos->y, $pos->z, 0.5, mt_rand(33, 50) / 100, 0, false, null, null, null, null)];
+		}
+
 		// Preview has a distinct ender pearl throw sound; the player throw event
 		// resolves to the ender eye launch sound. Preserve legacy behavior.
 		$entityType = isset($this->protocolId) && $this->protocolId >= ProtocolInfo::PROTOCOL_1_26_70 && $this->projectileType === EntityIds::ENDER_PEARL ?

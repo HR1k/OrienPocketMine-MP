@@ -140,6 +140,7 @@ final class VanillaBlockMappings{
 	public static function init(BlockSerializerDeserializerRegistrar $reg) : void{
 		$commonProperties = CommonProperties::getInstance();
 		self::registerSimpleIdOnlyMappings($reg);
+		self::registerCanonicalDecorativeMappings($reg);
 		self::registerColoredMappings($reg, $commonProperties);
 		self::registerCandleMappings($reg, $commonProperties);
 		self::registerLeavesMappings($reg);
@@ -161,12 +162,51 @@ final class VanillaBlockMappings{
 		self::registerSplitMappings($reg, $commonProperties);
 	}
 
+	private static function registerCanonicalDecorativeMappings(BlockSerializerDeserializerRegistrar $reg) : void{
+		$reg->serializer->map(Blocks::MUSHROOM_STEM_VARIANT(), fn(\pocketmine\block\CanonicalDecorativeBlock $b) => $b->serializeCanonicalState());
+		$reg->serializer->map(Blocks::BEEHIVE(), fn(\pocketmine\block\CanonicalDecorativeBlock $b) => $b->serializeCanonicalState());
+		$reg->serializer->map(Blocks::KELP(), fn(\pocketmine\block\CanonicalDecorativeBlock $b) => $b->serializeCanonicalState());
+		$reg->serializer->map(Blocks::SEAGRASS(), fn(\pocketmine\block\CanonicalDecorativeBlock $b) => $b->serializeCanonicalState());
+		$reg->serializer->map(Blocks::COMPOSTER(), fn(\pocketmine\block\CanonicalDecorativeBlock $b) => $b->serializeCanonicalState());
+		$reg->serializer->map(Blocks::DARK_OAK_SHELF(), fn(\pocketmine\block\CanonicalDecorativeBlock $b) => $b->serializeCanonicalState());
+		$reg->serializer->map(Blocks::SPRUCE_SHELF(), fn(\pocketmine\block\CanonicalDecorativeBlock $b) => $b->serializeCanonicalState());
+		$reg->serializer->map(Blocks::LEAF_LITTER(), fn(\pocketmine\block\CanonicalDecorativeBlock $b) => $b->serializeCanonicalState());
+		$reg->serializer->map(Blocks::ACACIA_SHELF(), fn(\pocketmine\block\CanonicalDecorativeBlock $b) => $b->serializeCanonicalState());
+		$reg->serializer->map(Blocks::SCAFFOLDING(), fn(\pocketmine\block\CanonicalDecorativeBlock $b) => $b->serializeCanonicalState());
+		$reg->serializer->map(Blocks::GRINDSTONE(), fn(\pocketmine\block\CanonicalDecorativeBlock $b) => $b->serializeCanonicalState());
+		$reg->serializer->map(Blocks::DECORATED_POT(), fn(\pocketmine\block\CanonicalDecorativeBlock $b) => $b->serializeCanonicalState());
+		$reg->serializer->map(Blocks::TURTLE_EGG(), fn(\pocketmine\block\CanonicalDecorativeBlock $b) => $b->serializeCanonicalState());
+		$reg->serializer->map(Blocks::FROG_SPAWN(), fn(\pocketmine\block\CanonicalDecorativeBlock $b) => $b->serializeCanonicalState());
+		$reg->serializer->map(Blocks::POINTED_DRIPSTONE(), fn(\pocketmine\block\CanonicalDecorativeBlock $b) => $b->serializeCanonicalState());
+		$reg->serializer->map(Blocks::MANGROVE_PROPAGULE(), fn(\pocketmine\block\CanonicalDecorativeBlock $b) => $b->serializeCanonicalState());
+		$reg->serializer->map(Blocks::CHERRY_SAPLING(), fn(\pocketmine\block\CanonicalDecorativeBlock $b) => $b->serializeCanonicalState());
+		$reg->deserializer->map(Ids::BEEHIVE, fn(Reader $in) => Blocks::BEEHIVE()->decodeCanonicalState($in));
+		$reg->deserializer->map(Ids::KELP, fn(Reader $in) => Blocks::KELP()->decodeCanonicalState($in));
+		$reg->deserializer->map(Ids::SEAGRASS, fn(Reader $in) => Blocks::SEAGRASS()->decodeCanonicalState($in));
+		$reg->deserializer->map(Ids::COMPOSTER, fn(Reader $in) => Blocks::COMPOSTER()->decodeCanonicalState($in));
+		$reg->deserializer->map(Ids::DARK_OAK_SHELF, fn(Reader $in) => Blocks::DARK_OAK_SHELF()->decodeCanonicalState($in));
+		$reg->deserializer->map(Ids::SPRUCE_SHELF, fn(Reader $in) => Blocks::SPRUCE_SHELF()->decodeCanonicalState($in));
+		$reg->deserializer->map(Ids::LEAF_LITTER, fn(Reader $in) => Blocks::LEAF_LITTER()->decodeCanonicalState($in));
+		$reg->deserializer->map(Ids::ACACIA_SHELF, fn(Reader $in) => Blocks::ACACIA_SHELF()->decodeCanonicalState($in));
+		$reg->deserializer->map(Ids::SCAFFOLDING, fn(Reader $in) => Blocks::SCAFFOLDING()->decodeCanonicalState($in));
+		$reg->deserializer->map(Ids::GRINDSTONE, fn(Reader $in) => Blocks::GRINDSTONE()->decodeCanonicalState($in));
+		$reg->deserializer->map(Ids::DECORATED_POT, fn(Reader $in) => Blocks::DECORATED_POT()->decodeCanonicalState($in));
+		$reg->deserializer->map(Ids::TURTLE_EGG, fn(Reader $in) => Blocks::TURTLE_EGG()->decodeCanonicalState($in));
+		$reg->deserializer->map(Ids::FROG_SPAWN, fn(Reader $in) => Blocks::FROG_SPAWN()->decodeCanonicalState($in));
+		$reg->deserializer->map(Ids::POINTED_DRIPSTONE, fn(Reader $in) => Blocks::POINTED_DRIPSTONE()->decodeCanonicalState($in));
+		$reg->deserializer->map(Ids::MANGROVE_PROPAGULE, fn(Reader $in) => Blocks::MANGROVE_PROPAGULE()->decodeCanonicalState($in));
+		$reg->deserializer->map(Ids::CHERRY_SAPLING, fn(Reader $in) => Blocks::CHERRY_SAPLING()->decodeCanonicalState($in));
+	}
+
 	private static function registerSimpleIdOnlyMappings(BlockSerializerDeserializerRegistrar $reg) : void{
 		$reg->mapSimple(Blocks::AIR(), Ids::AIR);
 		$reg->mapSimple(Blocks::AMETHYST(), Ids::AMETHYST_BLOCK);
 		$reg->mapSimple(Blocks::ANCIENT_DEBRIS(), Ids::ANCIENT_DEBRIS);
 		$reg->mapSimple(Blocks::ANDESITE(), Ids::ANDESITE);
 		$reg->mapSimple(Blocks::AZALEA(), Ids::AZALEA);
+		$reg->mapSimple(Blocks::MOSS_BLOCK(), Ids::MOSS_BLOCK);
+		$reg->mapSimple(Blocks::MOSS_CARPET(), Ids::MOSS_CARPET);
+		$reg->mapSimple(Blocks::BUSH(), Ids::BUSH);
 		$reg->mapSimple(Blocks::BARRIER(), Ids::BARRIER);
 		$reg->mapSimple(Blocks::BEACON(), Ids::BEACON);
 		$reg->mapSimple(Blocks::BLACKSTONE(), Ids::BLACKSTONE);
@@ -1712,7 +1752,7 @@ final class VanillaBlockMappings{
 		$reg->deserializer->map(Ids::MUSHROOM_STEM, fn(Reader $in) : Block => match ($in->readInt(StateNames::HUGE_MUSHROOM_BITS)) {
 			BlockLegacyMetadata::MUSHROOM_BLOCK_ALL_STEM => self::deserializeAsymmetric($allSidedMushroomStemModel, $in),
 			BlockLegacyMetadata::MUSHROOM_BLOCK_STEM => self::deserializeAsymmetric($mushroomStemModel, $in),
-			default => throw new BlockStateDeserializeException("This state does not exist"),
+			default => Blocks::MUSHROOM_STEM_VARIANT()->decodeCanonicalState($in),
 		});
 
 		//pitcher crop, split into single and double variants as double has different properties and behaviour

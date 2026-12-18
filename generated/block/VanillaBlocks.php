@@ -49,6 +49,7 @@ final class VanillaBlocks{
 	private static Planks $_mACACIA_PLANKS;
 	private static WoodenPressurePlate $_mACACIA_PRESSURE_PLATE;
 	private static Sapling $_mACACIA_SAPLING;
+	private static AcaciaShelf $_mACACIA_SHELF;
 	private static FloorSign $_mACACIA_SIGN;
 	private static WoodenSlab $_mACACIA_SLAB;
 	private static WoodenStairs $_mACACIA_STAIRS;
@@ -98,6 +99,7 @@ final class VanillaBlocks{
 	private static Beacon $_mBEACON;
 	private static Bed $_mBED;
 	private static Bedrock $_mBEDROCK;
+	private static Beehive $_mBEEHIVE;
 	private static Beetroot $_mBEETROOTS;
 	private static Bell $_mBELL;
 	private static BigDripleafHead $_mBIG_DRIPLEAF_HEAD;
@@ -138,6 +140,7 @@ final class VanillaBlocks{
 	private static BrownMushroom $_mBROWN_MUSHROOM;
 	private static BrownMushroomBlock $_mBROWN_MUSHROOM_BLOCK;
 	private static BuddingAmethyst $_mBUDDING_AMETHYST;
+	private static Bush $_mBUSH;
 	private static Cactus $_mCACTUS;
 	private static CactusFlower $_mCACTUS_FLOWER;
 	private static Cake $_mCAKE;
@@ -164,6 +167,7 @@ final class VanillaBlocks{
 	private static Wood $_mCHERRY_LOG;
 	private static Planks $_mCHERRY_PLANKS;
 	private static WoodenPressurePlate $_mCHERRY_PRESSURE_PLATE;
+	private static CherrySapling $_mCHERRY_SAPLING;
 	private static FloorSign $_mCHERRY_SIGN;
 	private static WoodenSlab $_mCHERRY_SLAB;
 	private static WoodenStairs $_mCHERRY_STAIRS;
@@ -209,6 +213,7 @@ final class VanillaBlocks{
 	private static Wall $_mCOBBLESTONE_WALL;
 	private static Cobweb $_mCOBWEB;
 	private static CocoaBlock $_mCOCOA_POD;
+	private static Composter $_mCOMPOSTER;
 	private static ChemistryTable $_mCOMPOUND_CREATOR;
 	private static Concrete $_mCONCRETE;
 	private static ConcretePowder $_mCONCRETE_POWDER;
@@ -273,6 +278,7 @@ final class VanillaBlocks{
 	private static Planks $_mDARK_OAK_PLANKS;
 	private static WoodenPressurePlate $_mDARK_OAK_PRESSURE_PLATE;
 	private static Sapling $_mDARK_OAK_SAPLING;
+	private static DarkOakShelf $_mDARK_OAK_SHELF;
 	private static FloorSign $_mDARK_OAK_SIGN;
 	private static WoodenSlab $_mDARK_OAK_SLAB;
 	private static WoodenStairs $_mDARK_OAK_STAIRS;
@@ -285,6 +291,7 @@ final class VanillaBlocks{
 	private static Stair $_mDARK_PRISMARINE_STAIRS;
 	private static DaylightSensor $_mDAYLIGHT_SENSOR;
 	private static DeadBush $_mDEAD_BUSH;
+	private static DecoratedPot $_mDECORATED_POT;
 	private static SimplePillar $_mDEEPSLATE;
 	private static Opaque $_mDEEPSLATE_BRICKS;
 	private static Slab $_mDEEPSLATE_BRICK_SLAB;
@@ -456,6 +463,7 @@ final class VanillaBlocks{
 	private static Leaves $_mFLOWERING_AZALEA_LEAVES;
 	private static FlowerPot $_mFLOWER_POT;
 	private static Froglight $_mFROGLIGHT;
+	private static FrogSpawn $_mFROG_SPAWN;
 	private static FrostedIce $_mFROSTED_ICE;
 	private static Furnace $_mFURNACE;
 	private static GildedBlackstone $_mGILDED_BLACKSTONE;
@@ -476,6 +484,7 @@ final class VanillaBlocks{
 	private static GrassPath $_mGRASS_PATH;
 	private static Gravel $_mGRAVEL;
 	private static Torch $_mGREEN_TORCH;
+	private static Grindstone $_mGRINDSTONE;
 	private static HangingRoots $_mHANGING_ROOTS;
 	private static HardenedClay $_mHARDENED_CLAY;
 	private static HardenedGlass $_mHARDENED_GLASS;
@@ -520,6 +529,7 @@ final class VanillaBlocks{
 	private static WallHangingSign $_mJUNGLE_WALL_HANGING_SIGN;
 	private static WallSign $_mJUNGLE_WALL_SIGN;
 	private static Wood $_mJUNGLE_WOOD;
+	private static Kelp $_mKELP;
 	private static ChemistryTable $_mLAB_TABLE;
 	private static Ladder $_mLADDER;
 	private static Lantern $_mLANTERN;
@@ -528,6 +538,7 @@ final class VanillaBlocks{
 	private static DoubleTallGrass $_mLARGE_FERN;
 	private static Lava $_mLAVA;
 	private static LavaCauldron $_mLAVA_CAULDRON;
+	private static LeafLitter $_mLEAF_LITTER;
 	private static Lectern $_mLECTERN;
 	private static Opaque $_mLEGACY_STONECUTTER;
 	private static Lever $_mLEVER;
@@ -549,6 +560,7 @@ final class VanillaBlocks{
 	private static Wood $_mMANGROVE_LOG;
 	private static Planks $_mMANGROVE_PLANKS;
 	private static WoodenPressurePlate $_mMANGROVE_PRESSURE_PLATE;
+	private static MangrovePropagule $_mMANGROVE_PROPAGULE;
 	private static MangroveRoots $_mMANGROVE_ROOTS;
 	private static FloorSign $_mMANGROVE_SIGN;
 	private static WoodenSlab $_mMANGROVE_SLAB;
@@ -570,6 +582,8 @@ final class VanillaBlocks{
 	private static Slab $_mMOSSY_STONE_BRICK_SLAB;
 	private static Stair $_mMOSSY_STONE_BRICK_STAIRS;
 	private static Wall $_mMOSSY_STONE_BRICK_WALL;
+	private static MossBlock $_mMOSS_BLOCK;
+	private static MossCarpet $_mMOSS_CARPET;
 	private static Opaque $_mMUD;
 	private static SimplePillar $_mMUDDY_MANGROVE_ROOTS;
 	private static Opaque $_mMUD_BRICKS;
@@ -577,6 +591,7 @@ final class VanillaBlocks{
 	private static Stair $_mMUD_BRICK_STAIRS;
 	private static Wall $_mMUD_BRICK_WALL;
 	private static MushroomStem $_mMUSHROOM_STEM;
+	private static MushroomStemVariant $_mMUSHROOM_STEM_VARIANT;
 	private static Mycelium $_mMYCELIUM;
 	private static Opaque $_mNETHERITE;
 	private static Netherrack $_mNETHERRACK;
@@ -644,6 +659,7 @@ final class VanillaBlocks{
 	private static PitcherCrop $_mPITCHER_CROP;
 	private static DoublePlant $_mPITCHER_PLANT;
 	private static Podzol $_mPODZOL;
+	private static PointedDripstone $_mPOINTED_DRIPSTONE;
 	private static Opaque $_mPOLISHED_ANDESITE;
 	private static Slab $_mPOLISHED_ANDESITE_SLAB;
 	private static Stair $_mPOLISHED_ANDESITE_STAIRS;
@@ -760,7 +776,9 @@ final class VanillaBlocks{
 	private static Slab $_mSANDSTONE_SLAB;
 	private static Stair $_mSANDSTONE_STAIRS;
 	private static Wall $_mSANDSTONE_WALL;
+	private static Scaffolding $_mSCAFFOLDING;
 	private static Sculk $_mSCULK;
+	private static Seagrass $_mSEAGRASS;
 	private static SeaLantern $_mSEA_LANTERN;
 	private static SeaPickle $_mSEA_PICKLE;
 	private static Opaque $_mSHROOMLIGHT;
@@ -802,6 +820,7 @@ final class VanillaBlocks{
 	private static Planks $_mSPRUCE_PLANKS;
 	private static WoodenPressurePlate $_mSPRUCE_PRESSURE_PLATE;
 	private static Sapling $_mSPRUCE_SAPLING;
+	private static SpruceShelf $_mSPRUCE_SHELF;
 	private static FloorSign $_mSPRUCE_SIGN;
 	private static WoodenSlab $_mSPRUCE_SLAB;
 	private static WoodenStairs $_mSPRUCE_STAIRS;
@@ -854,6 +873,7 @@ final class VanillaBlocks{
 	private static Slab $_mTUFF_SLAB;
 	private static Stair $_mTUFF_STAIRS;
 	private static Wall $_mTUFF_WALL;
+	private static TurtleEgg $_mTURTLE_EGG;
 	private static NetherVines $_mTWISTING_VINES;
 	private static UnderwaterTorch $_mUNDERWATER_TORCH;
 	private static Vine $_mVINES;
@@ -935,6 +955,7 @@ final class VanillaBlocks{
 			"acacia_planks" => fn(Planks $v) => self::$_mACACIA_PLANKS = $v,
 			"acacia_pressure_plate" => fn(WoodenPressurePlate $v) => self::$_mACACIA_PRESSURE_PLATE = $v,
 			"acacia_sapling" => fn(Sapling $v) => self::$_mACACIA_SAPLING = $v,
+			"acacia_shelf" => fn(AcaciaShelf $v) => self::$_mACACIA_SHELF = $v,
 			"acacia_sign" => fn(FloorSign $v) => self::$_mACACIA_SIGN = $v,
 			"acacia_slab" => fn(WoodenSlab $v) => self::$_mACACIA_SLAB = $v,
 			"acacia_stairs" => fn(WoodenStairs $v) => self::$_mACACIA_STAIRS = $v,
@@ -984,6 +1005,7 @@ final class VanillaBlocks{
 			"beacon" => fn(Beacon $v) => self::$_mBEACON = $v,
 			"bed" => fn(Bed $v) => self::$_mBED = $v,
 			"bedrock" => fn(Bedrock $v) => self::$_mBEDROCK = $v,
+			"beehive" => fn(Beehive $v) => self::$_mBEEHIVE = $v,
 			"beetroots" => fn(Beetroot $v) => self::$_mBEETROOTS = $v,
 			"bell" => fn(Bell $v) => self::$_mBELL = $v,
 			"big_dripleaf_head" => fn(BigDripleafHead $v) => self::$_mBIG_DRIPLEAF_HEAD = $v,
@@ -1024,6 +1046,7 @@ final class VanillaBlocks{
 			"brown_mushroom" => fn(BrownMushroom $v) => self::$_mBROWN_MUSHROOM = $v,
 			"brown_mushroom_block" => fn(BrownMushroomBlock $v) => self::$_mBROWN_MUSHROOM_BLOCK = $v,
 			"budding_amethyst" => fn(BuddingAmethyst $v) => self::$_mBUDDING_AMETHYST = $v,
+			"bush" => fn(Bush $v) => self::$_mBUSH = $v,
 			"cactus" => fn(Cactus $v) => self::$_mCACTUS = $v,
 			"cactus_flower" => fn(CactusFlower $v) => self::$_mCACTUS_FLOWER = $v,
 			"cake" => fn(Cake $v) => self::$_mCAKE = $v,
@@ -1050,6 +1073,7 @@ final class VanillaBlocks{
 			"cherry_log" => fn(Wood $v) => self::$_mCHERRY_LOG = $v,
 			"cherry_planks" => fn(Planks $v) => self::$_mCHERRY_PLANKS = $v,
 			"cherry_pressure_plate" => fn(WoodenPressurePlate $v) => self::$_mCHERRY_PRESSURE_PLATE = $v,
+			"cherry_sapling" => fn(CherrySapling $v) => self::$_mCHERRY_SAPLING = $v,
 			"cherry_sign" => fn(FloorSign $v) => self::$_mCHERRY_SIGN = $v,
 			"cherry_slab" => fn(WoodenSlab $v) => self::$_mCHERRY_SLAB = $v,
 			"cherry_stairs" => fn(WoodenStairs $v) => self::$_mCHERRY_STAIRS = $v,
@@ -1095,6 +1119,7 @@ final class VanillaBlocks{
 			"cobblestone_wall" => fn(Wall $v) => self::$_mCOBBLESTONE_WALL = $v,
 			"cobweb" => fn(Cobweb $v) => self::$_mCOBWEB = $v,
 			"cocoa_pod" => fn(CocoaBlock $v) => self::$_mCOCOA_POD = $v,
+			"composter" => fn(Composter $v) => self::$_mCOMPOSTER = $v,
 			"compound_creator" => fn(ChemistryTable $v) => self::$_mCOMPOUND_CREATOR = $v,
 			"concrete" => fn(Concrete $v) => self::$_mCONCRETE = $v,
 			"concrete_powder" => fn(ConcretePowder $v) => self::$_mCONCRETE_POWDER = $v,
@@ -1159,6 +1184,7 @@ final class VanillaBlocks{
 			"dark_oak_planks" => fn(Planks $v) => self::$_mDARK_OAK_PLANKS = $v,
 			"dark_oak_pressure_plate" => fn(WoodenPressurePlate $v) => self::$_mDARK_OAK_PRESSURE_PLATE = $v,
 			"dark_oak_sapling" => fn(Sapling $v) => self::$_mDARK_OAK_SAPLING = $v,
+			"dark_oak_shelf" => fn(DarkOakShelf $v) => self::$_mDARK_OAK_SHELF = $v,
 			"dark_oak_sign" => fn(FloorSign $v) => self::$_mDARK_OAK_SIGN = $v,
 			"dark_oak_slab" => fn(WoodenSlab $v) => self::$_mDARK_OAK_SLAB = $v,
 			"dark_oak_stairs" => fn(WoodenStairs $v) => self::$_mDARK_OAK_STAIRS = $v,
@@ -1171,6 +1197,7 @@ final class VanillaBlocks{
 			"dark_prismarine_stairs" => fn(Stair $v) => self::$_mDARK_PRISMARINE_STAIRS = $v,
 			"daylight_sensor" => fn(DaylightSensor $v) => self::$_mDAYLIGHT_SENSOR = $v,
 			"dead_bush" => fn(DeadBush $v) => self::$_mDEAD_BUSH = $v,
+			"decorated_pot" => fn(DecoratedPot $v) => self::$_mDECORATED_POT = $v,
 			"deepslate" => fn(SimplePillar $v) => self::$_mDEEPSLATE = $v,
 			"deepslate_bricks" => fn(Opaque $v) => self::$_mDEEPSLATE_BRICKS = $v,
 			"deepslate_brick_slab" => fn(Slab $v) => self::$_mDEEPSLATE_BRICK_SLAB = $v,
@@ -1342,6 +1369,7 @@ final class VanillaBlocks{
 			"flowering_azalea_leaves" => fn(Leaves $v) => self::$_mFLOWERING_AZALEA_LEAVES = $v,
 			"flower_pot" => fn(FlowerPot $v) => self::$_mFLOWER_POT = $v,
 			"froglight" => fn(Froglight $v) => self::$_mFROGLIGHT = $v,
+			"frog_spawn" => fn(FrogSpawn $v) => self::$_mFROG_SPAWN = $v,
 			"frosted_ice" => fn(FrostedIce $v) => self::$_mFROSTED_ICE = $v,
 			"furnace" => fn(Furnace $v) => self::$_mFURNACE = $v,
 			"gilded_blackstone" => fn(GildedBlackstone $v) => self::$_mGILDED_BLACKSTONE = $v,
@@ -1362,6 +1390,7 @@ final class VanillaBlocks{
 			"grass_path" => fn(GrassPath $v) => self::$_mGRASS_PATH = $v,
 			"gravel" => fn(Gravel $v) => self::$_mGRAVEL = $v,
 			"green_torch" => fn(Torch $v) => self::$_mGREEN_TORCH = $v,
+			"grindstone" => fn(Grindstone $v) => self::$_mGRINDSTONE = $v,
 			"hanging_roots" => fn(HangingRoots $v) => self::$_mHANGING_ROOTS = $v,
 			"hardened_clay" => fn(HardenedClay $v) => self::$_mHARDENED_CLAY = $v,
 			"hardened_glass" => fn(HardenedGlass $v) => self::$_mHARDENED_GLASS = $v,
@@ -1406,6 +1435,7 @@ final class VanillaBlocks{
 			"jungle_wall_hanging_sign" => fn(WallHangingSign $v) => self::$_mJUNGLE_WALL_HANGING_SIGN = $v,
 			"jungle_wall_sign" => fn(WallSign $v) => self::$_mJUNGLE_WALL_SIGN = $v,
 			"jungle_wood" => fn(Wood $v) => self::$_mJUNGLE_WOOD = $v,
+			"kelp" => fn(Kelp $v) => self::$_mKELP = $v,
 			"lab_table" => fn(ChemistryTable $v) => self::$_mLAB_TABLE = $v,
 			"ladder" => fn(Ladder $v) => self::$_mLADDER = $v,
 			"lantern" => fn(Lantern $v) => self::$_mLANTERN = $v,
@@ -1414,6 +1444,7 @@ final class VanillaBlocks{
 			"large_fern" => fn(DoubleTallGrass $v) => self::$_mLARGE_FERN = $v,
 			"lava" => fn(Lava $v) => self::$_mLAVA = $v,
 			"lava_cauldron" => fn(LavaCauldron $v) => self::$_mLAVA_CAULDRON = $v,
+			"leaf_litter" => fn(LeafLitter $v) => self::$_mLEAF_LITTER = $v,
 			"lectern" => fn(Lectern $v) => self::$_mLECTERN = $v,
 			"legacy_stonecutter" => fn(Opaque $v) => self::$_mLEGACY_STONECUTTER = $v,
 			"lever" => fn(Lever $v) => self::$_mLEVER = $v,
@@ -1435,6 +1466,7 @@ final class VanillaBlocks{
 			"mangrove_log" => fn(Wood $v) => self::$_mMANGROVE_LOG = $v,
 			"mangrove_planks" => fn(Planks $v) => self::$_mMANGROVE_PLANKS = $v,
 			"mangrove_pressure_plate" => fn(WoodenPressurePlate $v) => self::$_mMANGROVE_PRESSURE_PLATE = $v,
+			"mangrove_propagule" => fn(MangrovePropagule $v) => self::$_mMANGROVE_PROPAGULE = $v,
 			"mangrove_roots" => fn(MangroveRoots $v) => self::$_mMANGROVE_ROOTS = $v,
 			"mangrove_sign" => fn(FloorSign $v) => self::$_mMANGROVE_SIGN = $v,
 			"mangrove_slab" => fn(WoodenSlab $v) => self::$_mMANGROVE_SLAB = $v,
@@ -1456,6 +1488,8 @@ final class VanillaBlocks{
 			"mossy_stone_brick_slab" => fn(Slab $v) => self::$_mMOSSY_STONE_BRICK_SLAB = $v,
 			"mossy_stone_brick_stairs" => fn(Stair $v) => self::$_mMOSSY_STONE_BRICK_STAIRS = $v,
 			"mossy_stone_brick_wall" => fn(Wall $v) => self::$_mMOSSY_STONE_BRICK_WALL = $v,
+			"moss_block" => fn(MossBlock $v) => self::$_mMOSS_BLOCK = $v,
+			"moss_carpet" => fn(MossCarpet $v) => self::$_mMOSS_CARPET = $v,
 			"mud" => fn(Opaque $v) => self::$_mMUD = $v,
 			"muddy_mangrove_roots" => fn(SimplePillar $v) => self::$_mMUDDY_MANGROVE_ROOTS = $v,
 			"mud_bricks" => fn(Opaque $v) => self::$_mMUD_BRICKS = $v,
@@ -1463,6 +1497,7 @@ final class VanillaBlocks{
 			"mud_brick_stairs" => fn(Stair $v) => self::$_mMUD_BRICK_STAIRS = $v,
 			"mud_brick_wall" => fn(Wall $v) => self::$_mMUD_BRICK_WALL = $v,
 			"mushroom_stem" => fn(MushroomStem $v) => self::$_mMUSHROOM_STEM = $v,
+			"mushroom_stem_variant" => fn(MushroomStemVariant $v) => self::$_mMUSHROOM_STEM_VARIANT = $v,
 			"mycelium" => fn(Mycelium $v) => self::$_mMYCELIUM = $v,
 			"netherite" => fn(Opaque $v) => self::$_mNETHERITE = $v,
 			"netherrack" => fn(Netherrack $v) => self::$_mNETHERRACK = $v,
@@ -1530,6 +1565,7 @@ final class VanillaBlocks{
 			"pitcher_crop" => fn(PitcherCrop $v) => self::$_mPITCHER_CROP = $v,
 			"pitcher_plant" => fn(DoublePlant $v) => self::$_mPITCHER_PLANT = $v,
 			"podzol" => fn(Podzol $v) => self::$_mPODZOL = $v,
+			"pointed_dripstone" => fn(PointedDripstone $v) => self::$_mPOINTED_DRIPSTONE = $v,
 			"polished_andesite" => fn(Opaque $v) => self::$_mPOLISHED_ANDESITE = $v,
 			"polished_andesite_slab" => fn(Slab $v) => self::$_mPOLISHED_ANDESITE_SLAB = $v,
 			"polished_andesite_stairs" => fn(Stair $v) => self::$_mPOLISHED_ANDESITE_STAIRS = $v,
@@ -1646,7 +1682,9 @@ final class VanillaBlocks{
 			"sandstone_slab" => fn(Slab $v) => self::$_mSANDSTONE_SLAB = $v,
 			"sandstone_stairs" => fn(Stair $v) => self::$_mSANDSTONE_STAIRS = $v,
 			"sandstone_wall" => fn(Wall $v) => self::$_mSANDSTONE_WALL = $v,
+			"scaffolding" => fn(Scaffolding $v) => self::$_mSCAFFOLDING = $v,
 			"sculk" => fn(Sculk $v) => self::$_mSCULK = $v,
+			"seagrass" => fn(Seagrass $v) => self::$_mSEAGRASS = $v,
 			"sea_lantern" => fn(SeaLantern $v) => self::$_mSEA_LANTERN = $v,
 			"sea_pickle" => fn(SeaPickle $v) => self::$_mSEA_PICKLE = $v,
 			"shroomlight" => fn(Opaque $v) => self::$_mSHROOMLIGHT = $v,
@@ -1688,6 +1726,7 @@ final class VanillaBlocks{
 			"spruce_planks" => fn(Planks $v) => self::$_mSPRUCE_PLANKS = $v,
 			"spruce_pressure_plate" => fn(WoodenPressurePlate $v) => self::$_mSPRUCE_PRESSURE_PLATE = $v,
 			"spruce_sapling" => fn(Sapling $v) => self::$_mSPRUCE_SAPLING = $v,
+			"spruce_shelf" => fn(SpruceShelf $v) => self::$_mSPRUCE_SHELF = $v,
 			"spruce_sign" => fn(FloorSign $v) => self::$_mSPRUCE_SIGN = $v,
 			"spruce_slab" => fn(WoodenSlab $v) => self::$_mSPRUCE_SLAB = $v,
 			"spruce_stairs" => fn(WoodenStairs $v) => self::$_mSPRUCE_STAIRS = $v,
@@ -1740,6 +1779,7 @@ final class VanillaBlocks{
 			"tuff_slab" => fn(Slab $v) => self::$_mTUFF_SLAB = $v,
 			"tuff_stairs" => fn(Stair $v) => self::$_mTUFF_STAIRS = $v,
 			"tuff_wall" => fn(Wall $v) => self::$_mTUFF_WALL = $v,
+			"turtle_egg" => fn(TurtleEgg $v) => self::$_mTURTLE_EGG = $v,
 			"twisting_vines" => fn(NetherVines $v) => self::$_mTWISTING_VINES = $v,
 			"underwater_torch" => fn(UnderwaterTorch $v) => self::$_mUNDERWATER_TORCH = $v,
 			"vines" => fn(Vine $v) => self::$_mVINES = $v,
@@ -1867,6 +1907,11 @@ final class VanillaBlocks{
 	public static function ACACIA_SAPLING() : Sapling{
 		if(!isset(self::$_mACACIA_SAPLING)){ self::init(); }
 		return clone self::$_mACACIA_SAPLING;
+	}
+
+	public static function ACACIA_SHELF() : AcaciaShelf{
+		if(!isset(self::$_mACACIA_SHELF)){ self::init(); }
+		return clone self::$_mACACIA_SHELF;
 	}
 
 	public static function ACACIA_SIGN() : FloorSign{
@@ -2114,6 +2159,11 @@ final class VanillaBlocks{
 		return clone self::$_mBEDROCK;
 	}
 
+	public static function BEEHIVE() : Beehive{
+		if(!isset(self::$_mBEEHIVE)){ self::init(); }
+		return clone self::$_mBEEHIVE;
+	}
+
 	public static function BEETROOTS() : Beetroot{
 		if(!isset(self::$_mBEETROOTS)){ self::init(); }
 		return clone self::$_mBEETROOTS;
@@ -2314,6 +2364,11 @@ final class VanillaBlocks{
 		return clone self::$_mBUDDING_AMETHYST;
 	}
 
+	public static function BUSH() : Bush{
+		if(!isset(self::$_mBUSH)){ self::init(); }
+		return clone self::$_mBUSH;
+	}
+
 	public static function CACTUS() : Cactus{
 		if(!isset(self::$_mCACTUS)){ self::init(); }
 		return clone self::$_mCACTUS;
@@ -2442,6 +2497,11 @@ final class VanillaBlocks{
 	public static function CHERRY_PRESSURE_PLATE() : WoodenPressurePlate{
 		if(!isset(self::$_mCHERRY_PRESSURE_PLATE)){ self::init(); }
 		return clone self::$_mCHERRY_PRESSURE_PLATE;
+	}
+
+	public static function CHERRY_SAPLING() : CherrySapling{
+		if(!isset(self::$_mCHERRY_SAPLING)){ self::init(); }
+		return clone self::$_mCHERRY_SAPLING;
 	}
 
 	public static function CHERRY_SIGN() : FloorSign{
@@ -2667,6 +2727,11 @@ final class VanillaBlocks{
 	public static function COCOA_POD() : CocoaBlock{
 		if(!isset(self::$_mCOCOA_POD)){ self::init(); }
 		return clone self::$_mCOCOA_POD;
+	}
+
+	public static function COMPOSTER() : Composter{
+		if(!isset(self::$_mCOMPOSTER)){ self::init(); }
+		return clone self::$_mCOMPOSTER;
 	}
 
 	public static function COMPOUND_CREATOR() : ChemistryTable{
@@ -2989,6 +3054,11 @@ final class VanillaBlocks{
 		return clone self::$_mDARK_OAK_SAPLING;
 	}
 
+	public static function DARK_OAK_SHELF() : DarkOakShelf{
+		if(!isset(self::$_mDARK_OAK_SHELF)){ self::init(); }
+		return clone self::$_mDARK_OAK_SHELF;
+	}
+
 	public static function DARK_OAK_SIGN() : FloorSign{
 		if(!isset(self::$_mDARK_OAK_SIGN)){ self::init(); }
 		return clone self::$_mDARK_OAK_SIGN;
@@ -3047,6 +3117,11 @@ final class VanillaBlocks{
 	public static function DEAD_BUSH() : DeadBush{
 		if(!isset(self::$_mDEAD_BUSH)){ self::init(); }
 		return clone self::$_mDEAD_BUSH;
+	}
+
+	public static function DECORATED_POT() : DecoratedPot{
+		if(!isset(self::$_mDECORATED_POT)){ self::init(); }
+		return clone self::$_mDECORATED_POT;
 	}
 
 	public static function DEEPSLATE() : SimplePillar{
@@ -3904,6 +3979,11 @@ final class VanillaBlocks{
 		return clone self::$_mFROGLIGHT;
 	}
 
+	public static function FROG_SPAWN() : FrogSpawn{
+		if(!isset(self::$_mFROG_SPAWN)){ self::init(); }
+		return clone self::$_mFROG_SPAWN;
+	}
+
 	public static function FROSTED_ICE() : FrostedIce{
 		if(!isset(self::$_mFROSTED_ICE)){ self::init(); }
 		return clone self::$_mFROSTED_ICE;
@@ -4002,6 +4082,11 @@ final class VanillaBlocks{
 	public static function GREEN_TORCH() : Torch{
 		if(!isset(self::$_mGREEN_TORCH)){ self::init(); }
 		return clone self::$_mGREEN_TORCH;
+	}
+
+	public static function GRINDSTONE() : Grindstone{
+		if(!isset(self::$_mGRINDSTONE)){ self::init(); }
+		return clone self::$_mGRINDSTONE;
 	}
 
 	public static function HANGING_ROOTS() : HangingRoots{
@@ -4224,6 +4309,11 @@ final class VanillaBlocks{
 		return clone self::$_mJUNGLE_WOOD;
 	}
 
+	public static function KELP() : Kelp{
+		if(!isset(self::$_mKELP)){ self::init(); }
+		return clone self::$_mKELP;
+	}
+
 	public static function LAB_TABLE() : ChemistryTable{
 		if(!isset(self::$_mLAB_TABLE)){ self::init(); }
 		return clone self::$_mLAB_TABLE;
@@ -4262,6 +4352,11 @@ final class VanillaBlocks{
 	public static function LAVA_CAULDRON() : LavaCauldron{
 		if(!isset(self::$_mLAVA_CAULDRON)){ self::init(); }
 		return clone self::$_mLAVA_CAULDRON;
+	}
+
+	public static function LEAF_LITTER() : LeafLitter{
+		if(!isset(self::$_mLEAF_LITTER)){ self::init(); }
+		return clone self::$_mLEAF_LITTER;
 	}
 
 	public static function LECTERN() : Lectern{
@@ -4369,6 +4464,11 @@ final class VanillaBlocks{
 		return clone self::$_mMANGROVE_PRESSURE_PLATE;
 	}
 
+	public static function MANGROVE_PROPAGULE() : MangrovePropagule{
+		if(!isset(self::$_mMANGROVE_PROPAGULE)){ self::init(); }
+		return clone self::$_mMANGROVE_PROPAGULE;
+	}
+
 	public static function MANGROVE_ROOTS() : MangroveRoots{
 		if(!isset(self::$_mMANGROVE_ROOTS)){ self::init(); }
 		return clone self::$_mMANGROVE_ROOTS;
@@ -4474,6 +4574,16 @@ final class VanillaBlocks{
 		return clone self::$_mMOSSY_STONE_BRICK_WALL;
 	}
 
+	public static function MOSS_BLOCK() : MossBlock{
+		if(!isset(self::$_mMOSS_BLOCK)){ self::init(); }
+		return clone self::$_mMOSS_BLOCK;
+	}
+
+	public static function MOSS_CARPET() : MossCarpet{
+		if(!isset(self::$_mMOSS_CARPET)){ self::init(); }
+		return clone self::$_mMOSS_CARPET;
+	}
+
 	public static function MUD() : Opaque{
 		if(!isset(self::$_mMUD)){ self::init(); }
 		return clone self::$_mMUD;
@@ -4507,6 +4617,11 @@ final class VanillaBlocks{
 	public static function MUSHROOM_STEM() : MushroomStem{
 		if(!isset(self::$_mMUSHROOM_STEM)){ self::init(); }
 		return clone self::$_mMUSHROOM_STEM;
+	}
+
+	public static function MUSHROOM_STEM_VARIANT() : MushroomStemVariant{
+		if(!isset(self::$_mMUSHROOM_STEM_VARIANT)){ self::init(); }
+		return clone self::$_mMUSHROOM_STEM_VARIANT;
 	}
 
 	public static function MYCELIUM() : Mycelium{
@@ -4842,6 +4957,11 @@ final class VanillaBlocks{
 	public static function PODZOL() : Podzol{
 		if(!isset(self::$_mPODZOL)){ self::init(); }
 		return clone self::$_mPODZOL;
+	}
+
+	public static function POINTED_DRIPSTONE() : PointedDripstone{
+		if(!isset(self::$_mPOINTED_DRIPSTONE)){ self::init(); }
+		return clone self::$_mPOINTED_DRIPSTONE;
 	}
 
 	public static function POLISHED_ANDESITE() : Opaque{
@@ -5424,9 +5544,19 @@ final class VanillaBlocks{
 		return clone self::$_mSANDSTONE_WALL;
 	}
 
+	public static function SCAFFOLDING() : Scaffolding{
+		if(!isset(self::$_mSCAFFOLDING)){ self::init(); }
+		return clone self::$_mSCAFFOLDING;
+	}
+
 	public static function SCULK() : Sculk{
 		if(!isset(self::$_mSCULK)){ self::init(); }
 		return clone self::$_mSCULK;
+	}
+
+	public static function SEAGRASS() : Seagrass{
+		if(!isset(self::$_mSEAGRASS)){ self::init(); }
+		return clone self::$_mSEAGRASS;
 	}
 
 	public static function SEA_LANTERN() : SeaLantern{
@@ -5632,6 +5762,11 @@ final class VanillaBlocks{
 	public static function SPRUCE_SAPLING() : Sapling{
 		if(!isset(self::$_mSPRUCE_SAPLING)){ self::init(); }
 		return clone self::$_mSPRUCE_SAPLING;
+	}
+
+	public static function SPRUCE_SHELF() : SpruceShelf{
+		if(!isset(self::$_mSPRUCE_SHELF)){ self::init(); }
+		return clone self::$_mSPRUCE_SHELF;
 	}
 
 	public static function SPRUCE_SIGN() : FloorSign{
@@ -5892,6 +6027,11 @@ final class VanillaBlocks{
 	public static function TUFF_WALL() : Wall{
 		if(!isset(self::$_mTUFF_WALL)){ self::init(); }
 		return clone self::$_mTUFF_WALL;
+	}
+
+	public static function TURTLE_EGG() : TurtleEgg{
+		if(!isset(self::$_mTURTLE_EGG)){ self::init(); }
+		return clone self::$_mTURTLE_EGG;
 	}
 
 	public static function TWISTING_VINES() : NetherVines{
