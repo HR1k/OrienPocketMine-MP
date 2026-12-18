@@ -267,8 +267,8 @@ class BlockTest extends TestCase{
 
 	public function testSkyBlockDecorationRegistrations() : void{
 		self::assertSame(BlockTypeIds::HONEY_BLOCK, VanillaBlocks::HONEY_BLOCK()->getTypeId());
-		self::assertSame(\pocketmine\block\tile\Beehive::class, VanillaBlocks::BEEHIVE()->getIdInfo()->getTileClass());
-		self::assertSame(\pocketmine\block\tile\DecoratedPot::class, VanillaBlocks::DECORATED_POT()->getIdInfo()->getTileClass());
+		self::assertSame(tile\Beehive::class, VanillaBlocks::BEEHIVE()->getIdInfo()->getTileClass());
+		self::assertSame(tile\DecoratedPot::class, VanillaBlocks::DECORATED_POT()->getIdInfo()->getTileClass());
 	}
 
 	public function testAsItemFromItem() : void{
