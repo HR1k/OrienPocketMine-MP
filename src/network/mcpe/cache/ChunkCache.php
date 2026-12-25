@@ -28,6 +28,7 @@ use pocketmine\network\mcpe\ChunkRequestTask;
 use pocketmine\network\mcpe\compression\CompressBatchPromise;
 use pocketmine\network\mcpe\compression\Compressor;
 use pocketmine\network\mcpe\convert\TypeConverter;
+use pocketmine\network\mcpe\protocol\ProtocolInfo;
 use pocketmine\network\mcpe\protocol\types\DimensionIds;
 use pocketmine\world\ChunkListener;
 use pocketmine\world\ChunkListenerNoOpTrait;
@@ -56,6 +57,7 @@ class ChunkCache implements ChunkListener{
 			$world->addOnUnloadCallback(static function() use ($worldId) : void{
 				foreach(self::$instances[$worldId] as $cache){
 					$cache->caches = [];
+					$cache->pendingConverters = [];
 				}
 				unset(self::$instances[$worldId]);
 				\GlobalLogger::get()->debug("Destroyed chunk packet caches for world#$worldId");
@@ -72,11 +74,14 @@ class ChunkCache implements ChunkListener{
 		foreach(self::$instances as $compressorMap){
 			foreach($compressorMap as $chunkCache){
 				foreach($chunkCache->caches as $chunkHash => $caches){
-					foreach($caches as $mappingProtocol => $promise){
+					foreach($caches as $cacheKey => $promise){
 						if(is_string($promise)){
 							//Do not clear promises that are not yet fulfilled; they will have requesters waiting on them
-							unset($chunkCache->caches[$chunkHash][$mappingProtocol]);
+							unset($chunkCache->caches[$chunkHash][$cacheKey]);
 						}
+					}
+					if(count($chunkCache->caches[$chunkHash]) === 0){
+						unset($chunkCache->caches[$chunkHash]);
 					}
 				}
 			}
@@ -85,9 +90,15 @@ class ChunkCache implements ChunkListener{
 
 	/**
 	 * @var CompressBatchPromise[][]|string[][]
-	 * @phpstan-var array<int, array<int, CompressBatchPromise|string>>
+	 * @phpstan-var array<int, array<int|string, CompressBatchPromise|string>>
 	 */
 	private array $caches = [];
+
+	/**
+	 * Tracks the TypeConverter for in-flight CompressBatchPromises so destroyOrRestart() can re-submit them.
+	 * @phpstan-var array<int, array<int|string, TypeConverter>>
+	 */
+	private array $pendingConverters = [];
 
 	private int $hits = 0;
 	private int $misses = 0;
@@ -101,12 +112,34 @@ class ChunkCache implements ChunkListener{
 		private int $dimensionId = DimensionIds::OVERWORLD
 	){}
 
-	private function prepareChunkAsync(int $chunkX, int $chunkZ, int $chunkHash, TypeConverter $typeConverter) : CompressBatchPromise{
-		$this->world->registerChunkListener($this, $chunkX, $chunkZ);
-		$chunk = $this->world->getChunk($chunkX, $chunkZ);
-		if($chunk === null){
-			throw new \InvalidArgumentException("Cannot request an unloaded chunk");
+	/**
+	 * Returns a wire-equivalence era for LevelChunkPacket + compression framing.
+	 * Protocols sharing BlockTranslator identity and wire era produce bit-for-bit identical tile-free chunk packets.
+	 */
+	private static function getChunkWireEra(int $protocolId) : int{
+		if($protocolId >= ProtocolInfo::PROTOCOL_1_26_60){
+			return 3;
 		}
+		if($protocolId >= ProtocolInfo::PROTOCOL_1_26_40){
+			return 2;
+		}
+		if($protocolId >= ProtocolInfo::PROTOCOL_1_20_60){
+			return 1;
+		}
+		return 0;
+	}
+
+	private static function getCacheKey(TypeConverter $typeConverter, Chunk $chunk) : int|string{
+		$blockTranslatorId = spl_object_id($typeConverter->getBlockTranslator());
+		$wireEra = self::getChunkWireEra($typeConverter->getProtocolId());
+		if(count($chunk->getTiles()) === 0){
+			return ($blockTranslatorId << 2) | $wireEra;
+		}
+		return $blockTranslatorId . ":" . $wireEra . ":" . spl_object_id($typeConverter);
+	}
+
+	private function prepareChunkAsync(int $chunkX, int $chunkZ, int $chunkHash, Chunk $chunk, TypeConverter $typeConverter, int|string $cacheKey) : CompressBatchPromise{
+		$this->world->registerChunkListener($this, $chunkX, $chunkZ);
 		++$this->misses;
 
 		$this->world->timings->syncChunkSendPrepare->startTiming();
@@ -124,11 +157,16 @@ class ChunkCache implements ChunkListener{
 					$this->compressor
 				)
 			);
-			$this->caches[$chunkHash][$protocolId = $typeConverter->getProtocolId()] = $promise;
-			$promise->onResolve(function(CompressBatchPromise $promise) use ($chunkHash, $protocolId) : void{
+			$this->caches[$chunkHash][$cacheKey] = $promise;
+			$this->pendingConverters[$chunkHash][$cacheKey] = $typeConverter;
+			$promise->onResolve(function(CompressBatchPromise $promise) use ($chunkHash, $cacheKey) : void{
 				//the promise may have been discarded or replaced if the chunk was unloaded or modified in the meantime
-				if(($this->caches[$chunkHash][$protocolId] ?? null) === $promise){
-					$this->caches[$chunkHash][$protocolId] = $promise->getResult();
+				if(($this->caches[$chunkHash][$cacheKey] ?? null) === $promise){
+					$this->caches[$chunkHash][$cacheKey] = $promise->getResult();
+					unset($this->pendingConverters[$chunkHash][$cacheKey]);
+					if(isset($this->pendingConverters[$chunkHash]) && count($this->pendingConverters[$chunkHash]) === 0){
+						unset($this->pendingConverters[$chunkHash]);
+					}
 				}
 			});
 
@@ -144,31 +182,42 @@ class ChunkCache implements ChunkListener{
 	 * @return CompressBatchPromise|string Compressed chunk packet, or a promise for one to be resolved asynchronously.
 	 */
 	public function request(int $chunkX, int $chunkZ, TypeConverter $typeConverter) : CompressBatchPromise|string{
+		$chunk = $this->world->getChunk($chunkX, $chunkZ);
+		if($chunk === null){
+			throw new \InvalidArgumentException("Cannot request an unloaded chunk");
+		}
 		$chunkHash = World::chunkHash($chunkX, $chunkZ);
-		if(isset($this->caches[$chunkHash][$protocolId = $typeConverter->getProtocolId()])){
+		$cacheKey = self::getCacheKey($typeConverter, $chunk);
+		if(isset($this->caches[$chunkHash][$cacheKey])){
 			++$this->hits;
-			return $this->caches[$chunkHash][$protocolId];
+			return $this->caches[$chunkHash][$cacheKey];
 		}
 
-		return $this->prepareChunkAsync($chunkX, $chunkZ, $chunkHash, $typeConverter);
+		return $this->prepareChunkAsync($chunkX, $chunkZ, $chunkHash, $chunk, $typeConverter, $cacheKey);
 	}
 
-	private function destroy(int $chunkX, int $chunkZ, ?int $protocolId = null) : bool{
+	private function destroy(int $chunkX, int $chunkZ, int|string|null $cacheKey = null) : bool{
 		$chunkHash = World::chunkHash($chunkX, $chunkZ);
 
-		if($protocolId === null){
+		if($cacheKey === null){
 			$existing = false;
 
 			if(isset($this->caches[$chunkHash])){
 				$existing = count($this->caches[$chunkHash]) > 0;
-				unset($this->caches[$chunkHash]);
+				unset($this->caches[$chunkHash], $this->pendingConverters[$chunkHash]);
 			}
 
 			return $existing;
 		}
 
-		$existing = $this->caches[$chunkHash][$protocolId] ?? null;
-		unset($this->caches[$chunkHash][$protocolId]);
+		$existing = $this->caches[$chunkHash][$cacheKey] ?? null;
+		unset($this->caches[$chunkHash][$cacheKey], $this->pendingConverters[$chunkHash][$cacheKey]);
+		if(isset($this->caches[$chunkHash]) && count($this->caches[$chunkHash]) === 0){
+			unset($this->caches[$chunkHash]);
+		}
+		if(isset($this->pendingConverters[$chunkHash]) && count($this->pendingConverters[$chunkHash]) === 0){
+			unset($this->pendingConverters[$chunkHash]);
+		}
 
 		return $existing !== null;
 	}
@@ -181,17 +230,28 @@ class ChunkCache implements ChunkListener{
 		$caches = $this->caches[$chunkPosHash] ?? null;
 
 		if($caches !== null){
-			foreach($caches as $protocolId => $cache){
+			$chunk = null;
+			foreach($caches as $cacheKey => $cache){
 				if(!is_string($cache)){
 					//some requesters are waiting for this chunk, so their request needs to be fulfilled
+					$converter = $this->pendingConverters[$chunkPosHash][$cacheKey] ?? null;
 					$cache->cancel();
-					unset($this->caches[$chunkPosHash][$protocolId]);
-
-					$this->prepareChunkAsync($chunkX, $chunkZ, $chunkPosHash, TypeConverter::getInstance($protocolId))->onResolve(...$cache->getResolveCallbacks());
+					unset($this->caches[$chunkPosHash][$cacheKey], $this->pendingConverters[$chunkPosHash][$cacheKey]);
+					if($converter !== null){
+						$chunk ??= $this->world->getChunk($chunkX, $chunkZ) ?? throw new \InvalidArgumentException("Cannot request an unloaded chunk");
+						$newCacheKey = self::getCacheKey($converter, $chunk);
+						$this->prepareChunkAsync($chunkX, $chunkZ, $chunkPosHash, $chunk, $converter, $newCacheKey)->onResolve(...$cache->getResolveCallbacks());
+					}
 				}else{
 					//dump the cache, it'll be regenerated the next time it's requested
-					$this->destroy($chunkX, $chunkZ, $protocolId);
+					$this->destroy($chunkX, $chunkZ, $cacheKey);
 				}
+			}
+			if(isset($this->caches[$chunkPosHash]) && count($this->caches[$chunkPosHash]) === 0){
+				unset($this->caches[$chunkPosHash]);
+			}
+			if(isset($this->pendingConverters[$chunkPosHash]) && count($this->pendingConverters[$chunkPosHash]) === 0){
+				unset($this->pendingConverters[$chunkPosHash]);
 			}
 		}
 	}
