@@ -134,7 +134,18 @@ abstract class Living extends Entity{
 	protected bool $gliding = false;
 	protected bool $swimming = false;
 
+	/**
+	 * Per-Item-class cache of whether Item::onTickWorn() is overridden.
+	 * @phpstan-var array<class-string<Item>, bool>
+	 */
+	private static array $itemOverridesTickWorn = [];
+
 	private ?int $frostWalkerLevel = null;
+	/**
+	 * Cached armor inventory slot indices holding items whose class overrides Item::onTickWorn().
+	 * @phpstan-var list<int>|null
+	 */
+	private ?array $tickableArmorSlots = null;
 
 	protected function getInitialDragMultiplier() : float{ return 0.02; }
 
@@ -164,8 +175,12 @@ abstract class Living extends Entity{
 				if($slot === ArmorInventory::SLOT_FEET){
 					$this->frostWalkerLevel = null;
 				}
+				$this->tickableArmorSlots = null;
 			},
-			onContentChange: function() : void{ $this->frostWalkerLevel = null; }
+			onContentChange: function() : void{
+				$this->frostWalkerLevel = null;
+				$this->tickableArmorSlots = null;
+			}
 		));
 
 		$health = $this->getMaxHealth();
@@ -688,7 +703,19 @@ abstract class Living extends Entity{
 				$hasUpdate = true;
 			}
 
-			foreach($this->armorInventory->getContents() as $index => $item){
+			if($this->tickableArmorSlots === null){
+				$this->tickableArmorSlots = [];
+				foreach($this->armorInventory->getContents() as $index => $item){
+					$itemClass = $item::class;
+					$overrides = self::$itemOverridesTickWorn[$itemClass] ??= (new \ReflectionMethod($itemClass, 'onTickWorn'))->getDeclaringClass()->getName() !== Item::class;
+					if($overrides){
+						$this->tickableArmorSlots[] = $index;
+					}
+				}
+			}
+
+			foreach($this->tickableArmorSlots as $index){
+				$item = $this->armorInventory->getItem($index);
 				$oldItem = clone $item;
 				if($item->onTickWorn($this)){
 					$hasUpdate = true;
