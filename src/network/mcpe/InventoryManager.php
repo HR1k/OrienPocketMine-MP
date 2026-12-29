@@ -74,6 +74,7 @@ use function array_search;
 use function count;
 use function get_class;
 use function implode;
+use function in_array;
 use function is_int;
 use function max;
 use function spl_object_id;
