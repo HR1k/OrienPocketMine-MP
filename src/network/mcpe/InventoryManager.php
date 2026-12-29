@@ -521,7 +521,18 @@ class InventoryManager{
 		 * cost performance. Instead, clear the slot(s) first, then send the new item(s).
 		 * The network cost of doing this is fortunately minimal, as an air itemstack is only 1 byte.
 		 */
-		if($itemStackWrapper->getStackId() !== 0){
+		// OrienMC: do not briefly replace the selected crossbow or flint and steel
+		// with air on newer clients, which interrupts the first-person item animation.
+		// Keep the original stack-ID workaround unchanged for every other item and protocol.
+		$heldInventory = $this->player->getInventory();
+		$preserveHeldAnimation = $this->session->getProtocolId() >= ProtocolInfo::PROTOCOL_1_26_70
+			&& $windowId === ContainerIds::INVENTORY
+			&& $netSlot === $heldInventory->getHeldItemIndex()
+			&& in_array($heldInventory->getItemInHand()->getTypeId(), [
+				\pocketmine\item\ItemTypeIds::CROSSBOW,
+				\pocketmine\item\ItemTypeIds::FLINT_AND_STEEL
+			], true);
+		if($itemStackWrapper->getStackId() !== 0 && !$preserveHeldAnimation){
 			$this->session->sendDataPacket(InventorySlotPacket::create(
 				$windowId,
 				$netSlot,

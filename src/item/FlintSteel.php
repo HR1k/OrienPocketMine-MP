@@ -40,6 +40,12 @@ class FlintSteel extends Tool{
 
 			$this->applyDamage(1);
 
+			// The normal interaction animation is sent to viewers only.
+			// Also acknowledge a successful ignition to the local newer client.
+			if($player->getNetworkSession()->getProtocolId() >= \pocketmine\network\mcpe\protocol\ProtocolInfo::PROTOCOL_1_26_70){
+				$player->broadcastAnimation(new \pocketmine\entity\animation\ArmSwingAnimation($player), [$player]);
+			}
+
 			return ItemUseResult::SUCCESS;
 		}
 
