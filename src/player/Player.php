@@ -102,6 +102,7 @@ use pocketmine\item\Durable;
 use pocketmine\item\enchantment\EnchantmentInstance;
 use pocketmine\item\enchantment\MeleeWeaponEnchantment;
 use pocketmine\item\Item;
+use pocketmine\item\ItemTypeIds;
 use pocketmine\item\ItemUseResult;
 use pocketmine\item\Releasable;
 use pocketmine\lang\KnownTranslationFactory;
@@ -113,6 +114,7 @@ use pocketmine\nbt\tag\IntTag;
 use pocketmine\network\mcpe\NetworkSession;
 use pocketmine\network\mcpe\protocol\AnimatePacket;
 use pocketmine\network\mcpe\protocol\MovePlayerPacket;
+use pocketmine\network\mcpe\protocol\ProtocolInfo;
 use pocketmine\network\mcpe\protocol\SetActorMotionPacket;
 use pocketmine\network\mcpe\protocol\types\BlockPosition;
 use pocketmine\network\mcpe\protocol\types\DimensionIds;
@@ -1794,6 +1796,27 @@ class Player extends Human implements CommandSender, ChunkListener, IPlayer, Nev
 
 			$returnedItems = [];
 			$result = $item->onReleaseUsing($this, $returnedItems);
+			// Legacy crossbows in libvanilla complete charging in onClickAir().
+			// Bedrock 26.70 clients send a release transaction when charging ends.
+			// Do not fire an already charged crossbow or override a release hook.
+			if($result === ItemUseResult::NONE &&
+				$this->getNetworkSession()->getProtocolId() >= ProtocolInfo::PROTOCOL_1_26_70 &&
+				$item->getTypeId() === ItemTypeIds::CROSSBOW &&
+				!($item instanceof Releasable) &&
+				$item->getNamedTag()->getTag("chargedItem") === null &&
+				!$this->isSpectator()){
+				$directionVector = $this->getDirectionVector();
+				$ev = new PlayerItemUseEvent($this, $item, $directionVector);
+				$ev->call();
+				if(!$ev->isCancelled() &&
+					$this->isUsingItem() &&
+					!$this->isSpectator() &&
+					!$this->hasItemCooldown($item) &&
+					$item->getNamedTag()->getTag("chargedItem") === null &&
+					$oldItem->equalsExact($this->inventory->getItemInHand())){
+					$result = $item->onClickAir($this, $directionVector, $returnedItems);
+				}
+			}
 			if($result === ItemUseResult::SUCCESS){
 				$this->resetItemCooldown($oldItem);
 				$this->returnItemsFromAction($oldItem, $item, $returnedItems);
