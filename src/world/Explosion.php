@@ -249,7 +249,7 @@ class Explosion{
 
 		foreach($this->affectedBlocks as $hash => $block){
 			$pos = $block->getPosition();
-			if(!$this->world->isInWorld($pos->x, $pos->y, $pos->z)){
+			if(!$this->world->isInWorld($pos->getFloorX(), $pos->getFloorY(), $pos->getFloorZ())){
 				continue;
 			}
 			if($block instanceof TNT){
